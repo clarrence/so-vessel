@@ -3,7 +3,7 @@
    Mirrors at true angles tile the plane; mirrors that lean together close it into a ball; mirrors out of true break it. */
 window.Tube = (function () {
 'use strict';
-const SHADE = (HEAD, COMMON, TA, TS, S0, S1) => HEAD + `in vec2 v;out vec4 o;uniform sampler2D uPic,uWorld,uTab;uniform vec2 uAsp,uTilt;uniform float uT,uOpen,uHalf,uPx,uFov,uSpin,uHush;uniform vec4 uMir[3];uniform vec4 uAt,uLens,uPulse,uEar,uCap,uSet,uMid,uIris,uKey,uCrack;uniform vec2 uJoin;uniform mat3 uCam;
+const SHADE = (HEAD, COMMON, TA, TS, S0, S1) => HEAD + `in vec2 v;out vec4 o;uniform sampler2D uPic,uWorld,uTab;uniform vec2 uAsp,uTilt;uniform float uT,uOpen,uHalf,uPx,uFov,uSpin,uHush;uniform vec4 uMir[3];uniform vec4 uAt,uLens,uPulse,uEar,uCap,uSet,uMid,uIris,uKey,uCrack,uFocus;uniform vec2 uJoin;uniform mat3 uCam;
 ` + COMMON + `
 vec3 film(float c,float s){return max(textureLod(uTab,vec2((clamp(c,0.,1.)*${TA - 1}.+.5)/${TA}.,(clamp((s-${S0.toFixed(2)})/${(S1 - S0).toFixed(2)},0.,1.)*${TS - 1}.+.5)/${TS}.),0.).rgb,0.);}
 vec3 world(vec2 p,float b){vec3 c=textureLod(uWorld,p/vec2(4.,2.4)+.5,b).rgb;return c*c;}
@@ -39,7 +39,7 @@ vec3 trace(vec3 a,vec3 d){vec3 amp=vec3(1.);gEdge=vec3(0.);float way=0.,K=uSet.y
    vec4 s=textureLod(uPic,1.-abs(1.-mod(u,2.)),max(0.,lod-.15)+gLod);gSharp=s.a;vec3 c=s.rgb*s.rgb;
    // each copy is turned another way to the one lamp, so each has its own moment of light and its own shade of the colour
    vec3 lp=normalize(vec3(uMid.zw*.7,-1.)),hv=normalize(lp-d),nn=ball?m:vec3(0.,0.,-1.);float ck=max(0.,dot(hv,nn)),own=.42+1.25*exp((ck-1.)/.05);c*=mix(1.,own,uSet.w);
-   vec3 f0=film(1.,1.)+.06,f1=film(mix(face,ck,.5),1.)+.06;c*=mix(vec3(1.),clamp(f1/f0,.35,2.2),.42);
+   vec3 f0=film(1.,1.)+.06,f1=film(mix(face,ck,.5),1.)+.06;c*=mix(vec3(1.),clamp(f1/f0,.35,2.2),.42); c*=1.+.10*uFocus.w; c+=film(mix(face,ck,.5),1.02)*(.015*uFocus.w);
    if(ball){float rim=pow(1.-face,3.);c=c*(mix(.55,1.35,smoothstep(0.,.7,face))+.5*rim)+film(.35+.5*ck,1.04)*rim*(.05+.55*exp((ck-1.)/.12));}
    float e=9.;for(int i=0;i<3;i++)e=min(e,uMir[i].w-dot(uMir[i].xyz,h));float fw=way*uPx*uFov;c*=mix(1.,smoothstep(0.,.004+fw,e),.10);
    float z=(way-uPulse.x)/uPulse.z,z1=z-2.1;c*=max(0.,1.+uPulse.y*(exp(-z*z)-.8*exp(-z1*z1)));      // a ring of light comes up the tube, and the same dark behind it
@@ -47,7 +47,7 @@ vec3 trace(vec3 a,vec3 d){vec3 amp=vec3(1.);gEdge=vec3(0.);float way=0.,K=uSet.y
   if(tb>9e3)break;if(hi==2){amp*=1.-uSet.z;}if(amp.g<.012)break;a+=d*tb;way+=tb;float c=dot(d,N);vec2 mp=vec2(a.z*2.3,dot(a,vec3(-N.y,N.x,0.))*3.1);vec3 Nw=ball?N:normalize(N+.0007*vec3(ns(mp*.7)-.5,ns(mp*.7+7.)-.5,0.));if(uCrack.x>.0004){vec3 sh=shards(a,N,hi,amp,way*uPx*uFov);vec3 tx=vec3(-N.y,N.x,0.)/max(length(N.xy),.01);Nw=normalize(Nw+uCrack.x*(tx*sh.x+cross(N,tx)*sh.y)*2.);amp*=1.-.55*sh.z*min(1.,uCrack.w*3.);}c=dot(d,Nw);d-=2.*c*Nw;amp*=1.-.03*smoothstep(.60,.80,fbm(mp*3.7));amp*=mix(vec3(.945,.957,.950),vec3(1.),pow(max(0.,1.-c),5.));if(a.z<uAt.z-.6&&d.z<0.)break;}
  gSharp=0.;return vec3(0.);}
 void main(){vec2 p=v*uAsp;float r=length(p);vec3 bg=world(p*min(1.,min(1.17/uAsp.y,1.97/uAsp.x)),0.);float edge=uOpen*2.6,in_=smoothstep(edge,edge-.05-.05*uOpen,r);vec3 c=bg;float win=in_;gSharp=0.;
- gLod=5.2*(1.-uCap.y)*step(uCap.x,.999);vec4 lid=uCap.x<.999?cap(mat2(cos(uCap.w),sin(uCap.w),-sin(uCap.w),cos(uCap.w))*p):vec4(0.);if(lid.a>.99)in_=0.;
+ gLod=5.2*(1.-uCap.y)*step(uCap.x,.999)+uFocus.z*2.5*smoothstep(.18,.95,length(p-uFocus.xy));vec4 lid=uCap.x<.999?cap(mat2(cos(uCap.w),sin(uCap.w),-sin(uCap.w),cos(uCap.w))*p):vec4(0.);if(lid.a>.99)in_=0.;
  if(in_>0.){vec3 rd=normalize(vec3(p*uFov,1.)),eye=vec3(uAt.xyz);float cs=cos(uSpin),sn=sin(uSpin);mat2 T=mat2(cs,-sn,sn,cs);
   // the diamond: a flat table, eight facets, sixteen more. Which one is in front of this pixel is simply the lowest
   float z=0.,z2=1e3,sl=0.;vec2 g=vec2(0.);if(uLens.y>.001){z=0.;for(int i=0;i<24;i++){bool in8=i<8;float an=(in8?float(i)*.7853982:float(i)*.3926991+.1963495)+uLens.w,s=(in8?1.:1.75)*uLens.y,t=in8?uLens.x:uLens.x*1.38;vec2 e=vec2(cos(an),sin(an));float q=-s*(dot(p,e)-t);if(q<z){z2=z;z=q;g=e*s;}else z2=min(z2,q);}}

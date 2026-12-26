@@ -1,5 +1,4 @@
-/* away.js: taking the eye off the eyepiece. The procedural sky lies outside the tube. Now and then the tube wall clears and it shows through;
-   pinch the tube away (or press E) and the tube hangs small in that sky. Also the water of "like": a real ripple tank, 96 by 96, worked out from the wave equation. */
+/* The view beyond the tube uses the same procedural sky as its reflections. */
 window.Away = function (gl, HEAD) {
 'use strict';
 const o = { away: 0, clear: 0, R: 3, pan: [0, 0], wet: 0, water: null };
@@ -17,7 +16,7 @@ o.draw = (ax, ay, t, sky) => { if (!sky || o.away < .004 && o.clear < .004) retu
 const N = 96; let h = new Float32Array(N * N), was = new Float32Array(N * N); const g = new Float32Array(N * N * 2);
 /** x, y from 0 to 1 */
 o.drop = (x, y, a, w = 2.4) => { const cx = x * N, cy = y * N, q = Math.ceil(w * 2.5); for (let j = Math.max(1, Math.floor(cy - q)); j < Math.min(N - 1, cy + q); j++) for (let i = Math.max(1, Math.floor(cx - q)); i < Math.min(N - 1, cx + q); i++) h[j * N + i] -= a * Math.exp(-((i - cx) ** 2 + (j - cy) ** 2) / (w * w)); };
-o.step = on => { o.wet += ((on ? 1 : 0) - o.wet) * .012; if (o.wet < .004) { if (!on) o.wet = 0; if (!on) return; } for (let k = 0; k < 2; k++) { for (let j = 1; j < N - 1; j++) for (let i = 1, c = j * N + 1; i < N - 1; i++, c++) was[c] = (h[c] * 2 - was[c] + .20 * (h[c - 1] + h[c + 1] + h[c - N] + h[c + N] - 4 * h[c])) * .9925; const z = h; h = was; was = z; }
+let waterClock = 0; o.step = (target, dt, moving) => { o.wet += (target - o.wet) * (1 - Math.exp(-dt / 12)); if (!moving) return; waterClock += dt; if (waterClock < .1) return; waterClock %= .1; if (o.wet < .004) { if (!target) o.wet = 0; if (!target) return; } for (let k = 0; k < 2; k++) { for (let j = 1; j < N - 1; j++) for (let i = 1, c = j * N + 1; i < N - 1; i++, c++) was[c] = (h[c] * 2 - was[c] + .20 * (h[c - 1] + h[c + 1] + h[c - N] + h[c + N] - 4 * h[c])) * .9925; const z = h; h = was; was = z; }
   for (let j = 1; j < N - 1; j++) for (let i = 1, c = j * N + 1; i < N - 1; i++, c++) { g[c * 2] = h[c + 1] - h[c - 1]; g[c * 2 + 1] = h[c + N] - h[c - N]; }
   gl.activeTexture(gl.TEXTURE0); if (!o.water) { o.water = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, o.water); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, N, N); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); } else gl.bindTexture(gl.TEXTURE_2D, o.water); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RG, gl.FLOAT, g); };
 return o; };

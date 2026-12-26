@@ -20,9 +20,11 @@ const DAY = [
   [4, -2, .35, 0, .12, 0, .7],    // the sun goes down during it
   [-2, -6, .4, .1, 0, .25, .5],
   [-6, -9, .1, 0, 0, .7, .35]];   // stars, and the frost comes back
-const o = { h: 0, top: [0, 0, 0], mid: [0, 0, 0], low: [0, 0, 0], glow: [0, 0, 0], sun: [0, 0], lamp: [1, 1, 1], air: 0, heat: 0, frost: 0, grease: 0, night: 0 };
-o.at = (song, part) => { const D = DAY[song], u = soft(part), h = D[0] + (D[1] - D[0]) * u, k = soft((D[2] - .35) / .65) * .85; ramp(CK, h, a); ramp(OK, h, b); ramp(RK, h, c); for (let i = 0; i < 12; i++) { const v = (a[i] * (1 - k) + b[i] * k) * (1 - D[3]) + c[i] * D[3]; (i < 3 ? o.top : i < 6 ? o.mid : i < 9 ? o.low : o.glow)[i % 3] = v; }
-  o.h = h; o.sun[0] = -.85 + 1.7 * (song + u) / 10; o.sun[1] = Math.max(-.6, -.12 + h / 22 * .85); o.night = soft((-h - 3) / 5);
+const SEASONS = ['winter', 'spring', 'winter', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
+const SEASON_LIGHT = { winter: [.94, .97, 1], spring: [.97, 1, .96], summer: [1, .98, .94], autumn: [1, .95, .90] };
+const o = { season: '', h: 0, top: [0, 0, 0], mid: [0, 0, 0], low: [0, 0, 0], glow: [0, 0, 0], sun: [0, 0], lamp: [1, 1, 1], air: 0, heat: 0, frost: 0, grease: 0, night: 0 };
+o.at = (song, part) => { const D = DAY[song], u = soft(part), h = D[0] + (D[1] - D[0]) * u, k = soft((D[2] - .35) / .65) * .85; ramp(CK, h, a); ramp(OK, h, b); ramp(RK, h, c); for (let i = 0; i < 12; i++) { const v = (a[i] * (1 - k) + b[i] * k) * (1 - D[3]) + c[i] * D[3]; (i < 3 ? o.top : i < 6 ? o.mid : i < 9 ? o.low : o.glow)[i % 3] = v * SEASON_LIGHT[SEASONS[song]][i % 3]; }
+  o.season = SEASONS[song]; o.h = h; o.sun[0] = -.85 + 1.7 * (song + u) / 10; o.sun[1] = Math.max(-.6, -.12 + h / 22 * .85); o.night = soft((-h - 3) / 5);
   // the lamp takes the colour of the glow round the sun, and of the moon when the sun has gone (the moonlight is DayGaze's). Only the colour: its strength stays the song's
   const m = [.34, .47, .82], l = o.glow.map((v, i) => v * v * (1 - o.night) + m[i] * m[i] * o.night), y = .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; for (let i = 0; i < 3; i++) o.lamp[i] = l[i] / Math.max(y, .001);
   o.air = 1 - .45 * o.night; o.heat = D[4]; o.frost = D[5] * (song === 0 ? 1 - soft((h + 3.5) / 6) : song === 9 ? soft((-h - 5.5) / 3) : 1); o.grease = D[6]; return o; };

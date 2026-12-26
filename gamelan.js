@@ -46,5 +46,6 @@ o.frame = (t, dt, g, ax, ay, stones, b, most) => {                           // 
 // a medallion: r cells out from its middle, folded by row and column squared; or his own row times column (great, carpet). And So! exactly as his soRosette font has it
 o.medal = (name, x, y, size, turn, phase, alpha, open, kind, heat, G, seed) => { const q = T.ros[name]; put(x, y, size, turn, q, name === 'hub' ? .5 : name === 'great' || name === 'carpet' ? -1 : 1, phase, q[3], seed, alpha, open, kind, heat, G); };
 o.vf = (c, x, y, em, fold, phase, alpha, open, heat, seed) => { const q = T.vf[c]; put(x, y + (21.2 - q.top) / 28 * em, em, 0, q.at, fold, phase, q.at[3], seed, alpha, open, 4, heat, -1); };
+o.clearCentre = (from, ay, t, calm) => { const drift = calm ? 0 : .008 * Math.sin(t * .22); for (let i = from * K; i < o.n * K; i += K) { o.data[i] *= .42; o.data[i + 1] = ay * .66 + o.data[i + 1] * .42 + drift; o.data[i + 2] *= .42; } };
 o.hash = hash; o.struck = struck; return o;
 };
