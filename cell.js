@@ -14,7 +14,7 @@ vec3 film(float c,float s){return max(textureLod(uTab,vec2((clamp(c,0.,1.)*${TA 
 vec3 fit(vec3 c){float y=max(0.,dot(c,vec3(.2126,.7152,.0722))),lo=min(c.r,min(c.g,c.b));if(lo<0.)c=y+(c-y)*(y/(y-lo+1e-6));float hi=max(c.r,max(c.g,c.b));if(hi>.75)c*=(.75+.36*log(1.+(hi-.75)/.36))/hi;return pow(max(c,0.)/(1.+.18*max(c,0.)),vec3(.5));}
 vec3 world(vec2 p,float b){vec3 c=textureLod(uWorld,p/vec2(4.,2.4)+.5,b).rgb;return c*c;}
 vec3 ember(float t){return vec3(1.,.42*t+.10*t*t,.02+.22*t*t*t)*t*t*2.2;}                      // a glowing body, dull red to pale gold; t is 0 to 1 for about 900 to 2400 K
-float sea(vec2 p,float t){vec2 i=p;float c=0.;for(int n=0;n<3;n++){float s=t*(1.-.28*float(n));i=p+vec2(cos(s-i.x)+sin(s+i.y),sin(s-i.y)+cos(s+i.x));c+=1./length(vec2(p.x/(sin(i.x+s)*180.),p.y/(cos(i.y+s)*180.))+1e-4);}c/=3.;c=1.17-pow(abs(c*.0105),1.4);return pow(abs(c),8.);}      // light through moving water, on the sea floor
+float sea(vec2 p,float t){vec2 i=p;float c=0.;for(int n=0;n<2;n++){float s=t*(1.-.28*float(n));i=p+vec2(cos(s-i.x)+sin(s+i.y),sin(s-i.y)+cos(s+i.x));c+=1./length(vec2(p.x/(sin(i.x+s)*180.),p.y/(cos(i.y+s)*180.))+1e-4);}c/=2.;c=1.17-pow(abs(c*.0105),1.4);return pow(abs(c),8.);}      // light through moving water, on the sea floor
 float x,y,R,k,ea,d,h,xs,got,sh,part;
 // one feather: from its foot, along ang, len long and wid wide. True if we are on it
 bool arch(vec2 p,vec2 foot,float ang,float len,float wid,float T,float id,float pt){if(len<.004)return false;vec2 e=vec2(cos(ang),sin(ang)),q=p-foot;float xx=dot(q,e)/len,yy=dot(q,vec2(-e.y,e.x))/len,hh=wid/len,s_=1.-T,cc=max(0.,(T*T-hh*hh)/(2.*hh)),ay=abs(yy),dd=xx>s_?length(vec2(xx-s_,ay+cc))-(hh+cc):max(ay-hh*mix(.34,1.,smoothstep(0.,s_,xx)),-xx);

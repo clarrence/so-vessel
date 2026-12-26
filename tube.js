@@ -25,11 +25,11 @@ vec4 cap(vec2 p){float N=uCap.z,hp=3.14159265/N,r=max(length(p),1e-3),a=atan(p.y
 // uSet: how much it is a ball, how far the mirrors' meeting point lies behind the cell, how black the third mirror is, how much each copy keeps its own light
 // a cracked mirror: four straight breaks make up to eleven flat shards, one in three still true,, each a hair out of true. The error grows with every bounce, so the middle stays whole and the far copies come apart
 // uCrack: how far out of true (radians), which break, how far the crack has run, how bright its edge
-vec3 gEdge=vec3(0.);
+uniform vec3 uLit;vec3 gEdge=vec3(0.);
 vec3 shards(vec3 a,vec3 N,int hi,vec3 amp,float fw){vec2 q=vec2(length(a.xy-uJoin)-1.1,(a.z-1.6)*.62);float id=0.,e=9.,s=uCrack.y*7.31+float(hi)*3.7;for(int j=0;j<4;j++){float f=float(j),an=6.2832*h1(s+f*1.7),c=(h1(s+f*2.9+5.)-.5)*1.9;vec2 n=vec2(cos(an),sin(an));float al=dot(q,vec2(-n.y,n.x)),d=dot(q,n)-c+.030*(ns(vec2(al*2.1,s+f))-.5);id+=d>0.?exp2(f):0.;float live=smoothstep(0.,.4,uCrack.z*7.-abs(al-1.5*(h1(s+f*4.3)-.5)));e=min(e,abs(d)+(1.-live)*9.);}
- float w=.0035+fw*.8,l=exp(-e*e/(w*w))*min(1.,.0035/w*1.6);gEdge+=amp*film(.35+.6*h1(id+s),1.02)*l*uCrack.w*(.25+.75*h1(id*2.3+s));
+ float w=.0035+fw*.8,l=exp(-e*e/(w*w))*min(1.,.0035/w*1.6);gEdge+=amp*film(.35+.6*h1(id+s),1.02)*mix(vec3(1.),clamp(uLit,vec3(.25),vec3(2.)),.55)*l*uCrack.w*(.25+.75*h1(id*2.3+s));
  float on=step(.34,h1(id*1.93+s+4.));return vec3((h1(id*3.17+s)-.5)*on,(h1(id*5.71+s+2.)-.5)*on*.7,l);}
-float gWay=30.;uniform sampler2D uSurf;uniform vec4 uWear;uniform vec3 uLit;
+float gWay=30.;uniform sampler2D uSurf;uniform vec4 uWear;
 vec3 trace(vec3 a,vec3 d){vec3 amp=vec3(1.);gEdge=vec3(0.);float way=0.,K=uSet.y,L=uAt.w;bool ball=uSet.x>.5;vec3 C=vec3(0.,0.,L+K);
  // a sphere round the point where all three mirrors meet looks the same in every one of them: a ray that misses it misses it for good
  if(ball){vec3 m=a-C;float b=dot(m,d);if(b*b-dot(m,m)+K*K<0.)return vec3(0.);}

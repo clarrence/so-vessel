@@ -40,5 +40,45 @@ window.Dynamics = (() => {
     const breath = .5 + .5 * Math.sin((t - c.at) * Math.PI / 2);
     return envelope * (.35 + .65 * (.65 * c.loud + .35 * c.drums)) * (.68 + .22 * breath + .1 * kick);
   }
-  return { candidates: tracks.map(x => x.candidates), level };
+  // The pitch track is YIN on separated vocals, ten semitone samples a second.
+  // A short median rejects isolated octave errors; gaps are not invented notes.
+  function pitch(song, t) {
+    const E = (window.EVENTS || [])[song], s = E && E.v;
+    if (!s || t < 0 || !Number.isFinite(t)) return 0;
+    const i = Math.floor(t * 10);
+    if (i >= s.length || s[i] === '-') return 0;
+    const values = [];
+    for (let j = Math.max(0, i - 2); j <= Math.min(s.length - 1, i + 2); j++) {
+      if (s[j] !== '-') values.push(s.charCodeAt(j) - 48);
+    }
+    if (!values.length) return 0;
+    values.sort((a, b) => a - b);
+    return Math.max(-1, Math.min(1, (values[values.length >> 1] - tracks[song].pitchMid) / 12));
+  }
+  for (let i = 0; i < tracks.length; i++) {
+    const notes = [...((window.EVENTS[i] || {}).v || '')].filter(c => c !== '-').map(c => c.charCodeAt(0) - 48).sort((a, b) => a - b);
+    tracks[i].pitchMid = notes.length ? notes[notes.length >> 1] : 24;
+  }
+  function motion() {
+    let x = 0, velocity = 0, energy = 0, energyVelocity = 0, previous = null;
+    // Exact critically damped spring, stable across frame rates.
+    const spring = (x, v, target, w, dt) => {
+      const y = x - target, j = v + w * y, decay = Math.exp(-w * dt);
+      return [target + (y + j * dt) * decay, (v - w * j * dt) * decay];
+    };
+    return {
+      step(song, t, dt, playing, calm) {
+        const seek = !previous || previous.song !== song || t < previous.t - .05 || t - previous.t > 1;
+        if (seek) { x = velocity = energy = energyVelocity = 0; }
+        previous = { song, t };
+        dt = Math.max(0, Math.min(.1, dt));
+        const active = playing && !calm;
+        [x, velocity] = spring(x, velocity, active ? pitch(song, t) : 0, 2.8, dt);
+        [energy, energyVelocity] = spring(energy, energyVelocity, active ? level(song, t, false) : 0, 3.2, dt);
+        if (calm) x = velocity = energy = energyVelocity = 0;
+        return { pitch: x, energy };
+      }
+    };
+  }
+  return { candidates: tracks.map(x => x.candidates), level, pitch, motion };
 })();
