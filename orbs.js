@@ -5,13 +5,13 @@
    and ultramarine, 6 it leaves as light. Every step waits for a sound in the song. First drafts of both shaders: qwen on the Shard. */
 window.Orbs = function (gl, HEAD, A, TA, S0, S1) {
 'use strict';
-const o = { vis: 0, rects: [], heard: [], play: -1, at: 0, tints: [], title: null, still: false }, CELL = 160;
+const o = { vis: 0, rects: [], heard: [], play: -1, at: 0, tints: [], title: null, still: false }, CELL = 256;
 const F = HEAD + `in vec2 v;out vec4 o;uniform sampler2D uPic,uTab,uInk;uniform vec2 uAsp,uC;uniform vec4 uA,uB,uU;uniform vec3 uTint;uniform float uT;uniform int uMode;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*1.7);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),f.x),f.y);}
 vec3 film(float c,float s){return max(texture(uTab,vec2(clamp(c,.004,.996),clamp((s-${S0.toFixed(3)})/${(S1 - S0).toFixed(3)},.01,.99))).rgb,0.);}
 vec3 back(vec2 n,float r,float l){vec3 c=textureLod(uPic,clamp((uC+n*r)/uAsp*.5+.5,.01,.99),l).rgb;return c*c;}
-vec4 mask(vec2 p,float l){vec2 q=clamp(vec2(p.x,-p.y)*.5+.5,.02,.98);return textureLod(uInk,uU.xy+q*uU.zw,l);}
+vec4 mask(vec2 p,float l){vec2 q=clamp(vec2(p.x,-p.y)*.5+.5,.02,.98),uv=uU.xy+q*uU.zw;return l<.1?texture(uInk,uv):textureLod(uInk,uv,l);}
 const vec3 GOLD=vec3(1.,.70,.30),ULTRA=vec3(.05,.12,.62);
 vec3 out_(vec3 c){float h=max(c.r,max(c.g,c.b)),t=1.-exp(-h*1.25);return sqrt(c*t/max(h,1e-4));}
 // uA: heard, playing, born, how far through. uB: seed, radius
@@ -34,7 +34,7 @@ vec4 orb(vec2 q){float r=length(q),an=atan(q.y,q.x),hd=uA.x,pl=uA.y,bo=uA.z,id=u
 // uA: how far this letter has gone, how far it has left, how strong, letter size. uB: seed
 vec4 stone(vec2 p){float k=uA.x,ex=uA.y,sd=uB.x;vec2 cp=p*3.3+sd*5.,ip=floor(cp),id=vec2(0.);float d1=9.,d2=9.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 g=ip+vec2(float(i),float(j)),q=vec2(h1(g),h1(g+7.7)),e=g+q-cp;float d=dot(e,e);if(d<d1){d2=d1;d1=d;id=q;}else if(d<d2)d2=d;}
  float bd=sqrt(d2)-sqrt(d1),th=.14+.52*(.55*id.x+.45*clamp(length(p)*.8,0.,1.)),x=k-th,m=smoothstep(0.,.09,x),front=exp(-x*x*520.)*step(.001,k);
- vec2 e=vec2(.05,0.);vec4 M=mask(p,.6),S=mask(p,2.6),W=mask(p,4.2);vec2 sl=vec2(mask(p+e,2.4).g-mask(p-e,2.4).g,mask(p+e.yx,2.4).g-mask(p-e.yx,2.4).g);
+ vec2 e=vec2(.05,0.);vec4 M=mask(p,0.),S=mask(p,2.6),W=mask(p,4.2);vec2 sl=vec2(mask(p+e,2.4).g-mask(p-e,2.4).g,mask(p+e.yx,2.4).g-mask(p-e.yx,2.4).g);
  float go=smoothstep(-.08,.10,ex*1.2-(.10+.9*id.y)),ink=M.r,gem=smoothstep(.32,.68,M.g),al=mix(ink,gem,m)*(1.-go);
  // 1: plain ink, then colour creeping round its edge
  float rim=clamp(4.*ink*(1.-ink)+S.r*(1.-S.r)*1.6,0.,1.),creep=smoothstep(.0,.16,k)*(1.-m);vec3 c=mix(vec3(.93,.88,.78),film(.5+.4*id.x,.92+.24*ns(p*1.4+uT*.12)),creep*.75)*1.1+rim*creep*film(.9,1.+.12*sin(uT*.4+p.x*2.))*.7;
