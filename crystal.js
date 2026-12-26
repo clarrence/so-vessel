@@ -61,9 +61,9 @@ void main(){vec2 u=v*.5+.5,s=1./vec2(textureSize(uPic,0)),pp=v*uAsp;float rr=len
  const vec3 lum=vec3(.2126,.7152,.0722);float la=dot(a,lum),lb=dot(b,lum),ld=dot(d,lum),le=dot(e,lum),lc=dot(c,lum);
  float contrast=smoothstep(.025,.12,max(max(max(la,lb),max(ld,le)),lc)-min(min(min(la,lb),min(ld,le)),lc));
  if(contrast>.01){vec2 dir=vec2(-(ld-le),la-lb);dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+.015),-3.,3.)*s;
- vec3 nearAA=(texture(uPic,u-dir*.20).rgb+texture(uPic,u+dir*.20).rgb)*.5;
- vec3 farAA=(texture(uPic,u-dir*.42).rgb+texture(uPic,u+dir*.42).rgb)*.5;
- vec3 filtered=mix(nearAA,farAA,.35);c=mix(c,clamp(filtered,lo,hi),contrast*.7);}
+ vec3 nearAA=(texture(uPic,u-dir*.30).rgb+texture(uPic,u+dir*.30).rgb)*.5;
+ vec3 farAA=(texture(uPic,u-dir*.60).rgb+texture(uPic,u+dir*.60).rgb)*.5;
+ vec3 filtered=mix(nearAA,farAA,.35);c=mix(c,clamp(filtered,lo,hi),contrast*.85);}
  c=clamp(c+(c*4.-a-b-d-e)*.18*uSharp*(1.-contrast),lo,hi);c*=c;
  // a real lens: every mirrored copy lies further off, so it falls out of focus by how far its light has come. Bright points open into discs
  if(uCamera.x>.001){float w0=textureLod(uPic,vec2(.5),4.).a,w1=texture(uPic,u).a,fo=w0*uCamera.y,co=clamp(abs(1.-fo/max(w1,.002))-.10,0.,1.3)*uCamera.x+mist*.012+grease*.0022,px=co/s.y*.5;if(px>1.){vec3 S_=c*.6;float W=.6,lod=max(0.,log2(px*.8));for(int i=0;i<16;i++){float fi=float(i)+.5,ra=sqrt(fi/16.),an_=fi*2.39996;vec2 uv=u+vec2(cos(an_),sin(an_))*ra*co*.5/uAsp;vec4 t=textureLod(uPic,uv,lod);vec3 q_=t.rgb*t.rgb;float near=smoothstep(-.5,.35,(t.a-w1)/max(w1,.002)+.35),w=(.35+near)*(1.+min(3.,max(q_.r,max(q_.g,q_.b))));S_+=q_*w;W+=w;}c=mix(c,S_/W,smoothstep(1.,2.5,px));}}

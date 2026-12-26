@@ -129,5 +129,8 @@ o.step = e => { const { dt, ear } = e, w = e.calm ? .15 : e.few ? .55 : 1, H = H
   for (let j = 0; j < 3; j++) { const f = ((j + .3) / 3 + H.flow * drift / 210 + rnd(s.id, j + 40)) % 1, r = .5 + far * ((f + 1) % 1), a = j * 4; st.rod[a] = A.corner[0] + r; st.rod[a + 1] = A.corner[1]; st.rod[a + 2] = r * Math.sin(half_) * (1.0 + .5 * j); st.rod[a + 3] = ease(((f + 1) % 1) / .15) * ease((1 - (f + 1) % 1) / .15) * clamp(.25 + clear, 0, 1); }
   // the close-ups keep the feather of 24 December, in true mirrors
   if (M) { const V = st.view; V[2] = M.z * (1 - .06 * br - .15 * pk); V[3] = s.id + .8 * turned; { const spun = (w, z) => [z * (Math.cos(w) * A.corner[0] - Math.sin(w) * A.corner[1]), z * (Math.sin(w) * A.corner[0] + Math.cos(w) * A.corner[1])], p0 = spun(s.id, M.z), p1 = spun(V[3], V[2]); V[0] = M.at[0] + p0[0] - p1[0] + .004 * Math.sin(e.now * .071); V[1] = M.at[1] + p0[1] - p1[1] + .004 * Math.sin(e.now * .053 + 2) + drift * .00012; } st.mac[0] = 1; st.mac[1] = .75 * Math.sin(drift * .11) + .35 * sfx.flute * Math.sin(e.now * .8); st.form[0] = .15; st.note[0] = st.look[0]; st.note[1] = clamp(sfx.wings, 0, 1); st.land[1] = st.land[3] = 0; st.b0.set(b.b0); st.b1.set(b.b1); st.b2.set(b.b2); st.b3.set(b.b3); st.hue.set(b.hue); st.ground.set(b.ground); st.tone.set(b.tone.flat()); st.cell[3] = b.cell; st.arch[2] = b.grow; st.fin.set(b.fin); }
-  st.film[0] = .55; return st; };
+  st.film[0] = .55 + dynamic * (e.few ? .25 : .85);
+  st.sun[0] = e.sky.sun[0]; st.sun[1] = e.sky.sun[1];
+  st.sun[2] = dynamic * .5 * (.25 + .75 * e.sky.glow);
+  return st; };
 return o; };
