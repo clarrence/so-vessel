@@ -100,7 +100,7 @@ vec3 nose(vec3 n){vec3 r=reflect(vec3(0.,0.,-1.),n),L=normalize(vec3(-.45,.62,.6
  vec3 facets=normalize(floor(n*5.+.5)/5.+vec3(.001));float cut=pow(max(0.,dot(facets,L)),6.);vec3 ruby=vec3(.24,.003,.025)+vec3(1.4,.035,.15)*cut+vec3(.32,.02,.08)*pow(rim,2.);c=mix(c,ruby,uNoseRuby);c=mix(c,vec3(2.4,1.05,.16)*(1.+.6*dif+.4*pow(rim,2.)),uNoseSun);return c;}
 // where two wavy sheets cross there is a thread; the threads are the veins
 float vein(vec3 p){vec3 q=wedge(p)*11.;q+=.6*sin(q.yzx*1.3+vec3(0.,1.3,2.1));float a=dot(sin(q),cos(q.zxy)),b=dot(sin(q*1.27+1.9),cos(q.yzx*1.27+.6));return exp(-(a*a+b*b)*9.);}
-void iceMain(){vec2 p=(v*uAsp+uCenter)/uIce;float r2=dot(p,p);if(r2>1.21){discard;}
+void iceMain(vec2 v){vec2 p=(v*uAsp+uCenter)/uIce;float r2=dot(p,p);if(r2>1.21){o=vec4(0.);return;}
  float cs=cos(uSpin),sn=sin(uSpin),ay=.62*sin(uT*.13)+uTilt.x*3.,ax=-.32+.20*sin(uT*.17+1.)-uTilt.y*3.;mat3 M=mat3(cs,sn,0.,-sn,cs,0.,0.,0.,1.)*mat3(cos(ay),0.,sin(ay),0.,1.,0.,-sin(ay),0.,cos(ay))*mat3(1.,0.,0.,0.,cos(ax),-sin(ax),0.,sin(ax),cos(ax));mat3 B=transpose(M);
  vec3 ro=M*vec3(p*.93,2.6),rd=M*normalize(vec3(p*.07,-1.)),vd=M*vec3(0.,0.,1.),fw=normalize(mix(vec3(0.,0.,1.),vd,.62)+M*vec3(uGaze,0.)),rt=normalize(cross(M*vec3(0.,1.,0.),fw));mat3 E=transpose(mat3(rt,cross(fw,rt),fw));float te=9.,tn=9.,Re=uEyeR*uEyeReveal,bb=dot(ro,rd),dd=bb*bb-dot(ro,ro)+Re*Re;if(Re>.004&&dd>0.)te=-bb-sqrt(dd);float Rn=uEyeR*(.35+.92*uNose);vec3 cn=vd*uEyeR*.55*uNose,rn=ro-cn,nscl=vec3(1.+.3*uSquish,1.-.5*uSquish,1.);if(uNose>.01){vec3 nr=B*rn/nscl,nd=B*rd/nscl;float aa=dot(nd,nd),b2=dot(nr,nd),d2=b2*b2-aa*(dot(nr,nr)-Rn*Rn);if(d2>0.)tn=(-b2-sqrt(d2))/aa;}float t=1.45,near=1.,d;vec3 q;for(int i=0;i<44;i++){q=ro+rd*t;d=ice(q);near=min(near,d);if(d<.0012||t>3.9)break;t+=d*.92;}
  float px=2.2/(uIce*900.),ti=d>.004?9.:t,tb=min(te,tn);if(tb<ti&&tb<8.){q=ro+rd*tb;bool ns_=tn<te;vec3 no=ns_?M*normalize((B*(q-cn))/(nscl*nscl)):q/Re,nv=B*no;vec3 c=ns_?nose(nv):eyeball(E*no,nv,sky(reflect(vec3(0.,0.,-1.),nv),2.));float occ=clamp(ice(q+no*.05)/.05,0.,1.);if(!ns_)c*=mix(1.,.50+.50*occ,.8);if(!ns_&&uNose>.01)c*=1.-.6*exp(-max(0.,length((q-cn)-dot(q-cn,vd)*vd)-Rn)*18.);c*=mix(1.,.30,uHush);float ed=smoothstep(0.,2.2*px/(ns_?Rn:Re),max(0.,nv.z));o=vec4(fit(c)*ed,ed);return;}if(d>.004){float halo=exp(-max(near,0.)*13.)*(.05+.16*uLife);vec3 g=film(.75,1.)*halo;o=vec4(g*(1.-uHush),halo*.35);return;}
@@ -112,7 +112,10 @@ void iceMain(){vec2 p=(v*uAsp+uCenter)/uIce;float r2=dot(p,p);if(r2>1.21){discar
  vec3 L=normalize(vec3(-.45,.62,.64));c+=1.7*pow(max(0.,dot(refl,L)),60.)+.10*pow(max(0.,dot(refl,L)),6.);
  float cut=1.-smoothstep(0.,.10,length(nrm(q+n*.0)-nrm(q+cross(n,rd)*.012)));c+=(1.-cut)*(.05+.35*film(.8,1.));
  c*=mix(1.,.30,uHush);o=vec4(fit(c),1.);}
-void main(){iceMain();o*=uFade;}`;
+// Resample the actual rays at silhouettes and strong facet transitions, not the whole scene.
+void main(){vec2 px=vec2(dFdx(v.x),dFdy(v.y));iceMain(v);vec4 center=o;vec3 change=fwidth(center.rgb);float edge=max(fwidth(step(.5,center.a)),step(.16,max(change.r,max(change.g,change.b)))*step(.5,center.a));
+ if(edge>.01){iceMain(v+px*vec2(-.375,-.125));vec4 a=o;iceMain(v+px*vec2(.125,-.375));a+=o;iceMain(v+px*vec2(.375,.125));a+=o;iceMain(v+px*vec2(-.125,.375));o=(a+o)*.25;}
+ else o=center;o*=uFade;}`;
 // ---- the scans: clouds of soft flat specks (gaussian splats), sorted back to front. They swirl in as motes, hold, breathe, and go up as motes ----
 const SV = HEAD + `layout(location=0) in vec2 q;layout(location=1) in uint id;uniform highp usampler2D uS;uniform sampler2D uTab;uniform mat3 uM;uniform float uIn,uOut,uT,uSheen,uFlap,uGold;out vec2 v;out vec4 c;float h1(float n){return fract(sin(n*127.1)*43758.55);}
 void main(){uvec4 t=texelFetch(uS,ivec2(int(id&255u),int(id>>8u)),0);vec3 p=(vec3(float(t.x&65535u),float(t.x>>16u),float(t.y&65535u))/65535.-.5)*2.1,s=exp(vec3(float((t.y>>16u)&255u),float(t.y>>24u),float(t.z&255u))/255.*8.-9.),k=vec3(float((t.z>>8u)&255u),float((t.z>>16u)&255u),float(t.z>>24u))/255.,u=vec3(float(t.w&255u),float((t.w>>8u)&255u),float((t.w>>16u)&255u))/255.*2.-1.;float w=sqrt(max(0.,1.-dot(u,u))),A=float(t.w>>24u)/255.;
