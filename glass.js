@@ -5,7 +5,7 @@ window.Glass = function (canvas, old) {      // old: the same object, when the g
 'use strict';
 const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' }); if (!gl || !gl.getExtension('EXT_color_buffer_float')) return null; gl.getExtension('OES_texture_float_linear');
 const disco = window.Disco ? window.Disco(gl) : null;
-let metamorph = null, octopus = null;
+let metamorph = null, octopus = null, pot = null;
 const TA = 32, TS = 24, S0 = .80, S1 = 1.14, HEAD = '#version 300 es\nprecision highp float;precision highp int;\n';
 const VERT = HEAD + 'layout(location=0) in vec2 a;out vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}';
 const COMMON = `
@@ -330,6 +330,7 @@ o.draw = (w, h, s) => {
     if (G && !(s.relic && s.relic.kind === 'scan')) { gl.bindFramebuffer(gl.FRAMEBUFFER, cfB); gl.viewport(0, 0, CN, CN); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(P.g.p); u = P.g.u; use(P.g, 0, bird, 'uBird'); use(P.g, 1, tab, 'uTab'); const x = q.star[0] * .55 + q.mid[0] * .45 + G.x * q.half * .15, y = q.star[1] * .55 + q.mid[1] * .45 + G.y * q.half * .15; gl.uniform3f(u.uAt, (x - q.mid[0]) / q.half, (y - q.mid[1]) / q.half, Math.max(.08, G.r || .45) * .32); gl.uniform2f(u.uAsp, 1, 1); gl.uniform1f(u.uT, s.t); gl.uniform1f(u.uAmt, 1); gl.uniform1f(u.uRing, G.ring); gl.uniform1f(u.uKick, G.kick); gl.uniform1f(u.uFringe, G.fringe); gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); mip(cellB); }
     if (s.flock && (!s.relic || s.relic.kind !== 'flock') && s.flock.a > .004) { gl.bindFramebuffer(gl.FRAMEBUFFER, cfB); gl.viewport(0, 0, CN, CN); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); murmur(s.flock, 1.25, 1.25, s.t); gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); mip(cellB); }
     if (disco && s.disco && s.disco.opacity > .001) { gl.bindFramebuffer(gl.FRAMEBUFFER, cfB); gl.viewport(0, 0, CN, CN); disco.draw({ mid: q.mid, half: q.half, center: [q.star[0] * .64, q.star[1] * .64], radius: q.half * .075, time: s.disco.time, energy: s.disco.energy, playing: s.disco.playing, still: s.disco.still, opacity: s.disco.opacity, intensity: .55 }); gl.bindVertexArray(quad); gl.bindFramebuffer(gl.FRAMEBUFFER, null); mip(cellB); }
+    if (s.pot && window.Pot) { if (!pot) pot = window.Pot.paint(gl); gl.bindFramebuffer(gl.FRAMEBUFFER, cfB); gl.viewport(0, 0, CN, CN); gl.bindVertexArray(quad); pot(s.pot); gl.bindFramebuffer(gl.FRAMEBUFFER, null); mip(cellB); } // darkling: the pot as a galaxy, hung in the chamber
     // Marks and motes are matter in the cell; page lettering remains readable outside it.
     gl.bindFramebuffer(gl.FRAMEBUFFER, cfB); gl.viewport(0, 0, CN, CN); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (s.chalk) { const c = s.chalk; gl.useProgram(P.k.p); u = P.k.u; use(P.k, 0, c.near, 'uNear'); use(P.k, 1, tab, 'uTab'); gl.uniform3f(u.uAt, c.x * .35, c.y * .35, c.r * .35); gl.uniform2f(u.uAsp, 1, 1); gl.uniform1f(u.uAge, c.age); gl.uniform1f(u.uLife, c.life); gl.uniform1f(u.uSeed, c.seed); gl.uniform1f(u.uA, c.a); gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
