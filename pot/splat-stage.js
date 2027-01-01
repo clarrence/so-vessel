@@ -1365,52 +1365,84 @@ vec2 kfold(vec2 v){for(int j=0;j<8;j++){bool ok=true;for(int i=0;i<3;i++){float 
 vec2 gemd(vec2 p,float px,out float gq){float z=0.,z2=1e3;vec2 g=vec2(0.);for(int i=0;i<24;i++){bool in8=i<8;float an=(in8?float(i)*.7853982:float(i)*.3926991+.1963495)+kGem.w,s=(in8?1.:1.75)*kGem.y,t=in8?kGem.x:kGem.x*1.38;vec2 e=vec2(cos(an),sin(an));float q=-s*(dot(p,e)-t);if(q<z){z2=z;z=q;g=e*s;}else z2=min(z2,q);}
  float gap=(z2-z)/max(kGem.y,.001);gq=1.-smoothstep(0.,.007+px,gap);if(dot(g,g)<1e-6)return p;
  vec3 rd=normalize(vec3(p,1.)),n=normalize(vec3(g,1.));vec3 q=refract(rd,vec3(0.,0.,-1.),1./2.417);q=refract(q,-n,2.417);if(dot(q,q)<.01)q=normalize(vec3(-rd.xy,rd.z));return q.xy/max(q.z,.25);}
-uniform vec2 ecM; uniform vec4 ecK,ecD,ecA,ecJ,ecR; uniform vec3 ecP; uniform sampler2D ecB,ecF;
+uniform vec2 ecM,ecS; uniform vec4 ecK,ecD,ecA,ecJ,ecR,ecG,ecG2,ecL,ecU; uniform vec3 ecP; uniform sampler2D ecB,ecF;
 float ecH(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
 float ecN(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(ecH(i),ecH(i+vec2(1.,0.)),f.x),mix(ecH(i+vec2(0.,1.)),ecH(i+vec2(1.,1.)),f.x),f.y);}
 /* the oxide film on the iron: what it reflects at this angle and this thickness (nm), looked up from the computed table; returned for the screen */
 vec3 ecFm(float ct,float d){vec3 r=texture(ecF,vec2(clamp(ct,.02,.98),(clamp(d,0.,141.)/3.+.5)/48.)).rgb;return pow(r,vec3(.909));}
+/* ===== the pot moon: its own small renderer, in named passes =====
+   pmPhase    how it arrives and leaves: it does not travel. It is there on the moon, and a terminator crosses it, as a moon waxes and wanes
+   pmBody     the pot's base as the scan holds it (boosted harmonics, travelling eye), trimmed to a true circle and laid on a globe
+   pmSurface  turned iron: an anisotropic GGX lobe along the turning rings, Fresnel for iron, the oxide film's computed colour in the highlight
+   pmLight    a lunar law for the face (flat to the limb, as the full moon is), a fill so it is never dead, and the backlit limb
+   pmAir      the real moon recoloured, the world dimmed, and a corona made of the pot's own outer dust drawn outward, falling off as the sun's does
+   pmDust     when the film's eye blinks and the body goes, its stuff is thrown out as fine dust: each mote has its own start, bearing, speed and drag, so it scrubs
+   pmHaze     the air round the moon thickens for those seconds: single scattering, forward-peaked (Henyey-Greenstein); the dust sits in it
+   pmBlink    nothing is added to make an eye: the moon's own bright oval is the eye and the pot is its pupil. Once, the oval's light closes to a slit over
+              the pupil and opens again (its own outline is the lid; the light sinks to the night air's level, so no hole is cut; the meeting edges carry light).
+              Half a bar later the film's own lids pass over the whole picture, and when they open the pupil has gone. */
+float pmLidM(vec2 q,float A){float ox=clamp(q.x/ecK.z,-1.,1.),cx=sqrt(1.-ox*ox),H=ecK.w*cx*1.22+.06;return smoothstep(-.17,.17,A*H-abs(q.y+.14*(1.-A)*cx));}
+float pmHG(float dR,float g){return (1.-g*g)/pow(1.+g*g-2.*g*cos(min(.28*dR,3.1)),1.5);}
+float pmPhase(vec2 q,float pin,float pout,float sw){float xn=q.x/max(sqrt(max(1.-q.y*q.y,0.)),.02);   /* the sine of the longitude: the terminator is a meridian, as on any moon */
+ return smoothstep(-sw,sw,pin-xn)*(1.-smoothstep(-sw,sw,pout-xn));}
+vec3 pmBody(vec2 q,float rr,float blur){float bl=mix(1.,asin(min(rr,.999))/(1.5708*max(rr,1e-3)),ecG2.x);
+ vec4 b=textureLod(ecB,.5+q*bl*ecR.y,.15+blur*3.6);return b.rgb/max(b.a,.3);}
+float pmSurface(vec3 n,vec2 q,out float hv){
+ vec3 t=normalize(vec3(-q.y,q.x,0.)+vec3(1e-4,0.,0.)),bt=cross(n,t),l=normalize(vec3(ecL.xy*sqrt(max(1.-ecL.z*ecL.z,0.)),ecL.z)),h=normalize(l+vec3(0.,0.,1.));
+ float nh=max(dot(n,h),1e-3),th=dot(t,h)/ecS.x,bh=dot(bt,h)/ecS.y,D=1./(3.1416*ecS.x*ecS.y*pow(th*th+bh*bh+nh*nh,2.));
+ hv=clamp(h.z,0.,1.);return min(D*max(dot(n,l),0.)*(.56+.44*pow(1.-hv,5.)),6.);}
 vec3 eclipse(vec3 c,vec2 p,vec2 uv){
  if(ecK.y<.5)return c;
- /* ecJ is the inverse of the sky lens at the moon: s is the true sky, east and north, in radii of the body */
- vec2 w=p-ecM,s=vec2(dot(w,ecJ.xy),dot(w,ecJ.zw)),q=s-vec2(ecK.x,-.10*ecK.x);
+ /* ecJ is the inverse of the sky lens at the moon: q is the true sky, east and north, in radii of the body, which sits on the moon's middle and stays there */
+ vec2 w=p-ecM,q=vec2(dot(w,ecJ.xy),dot(w,ecJ.zw));
  float d=length(q),filt=ecD.x,seen=ecD.y,tot=ecD.z,cov=ecD.w,pres=ecA.x,blur=ecA.y;
- float loz=1.-smoothstep(.62,1.5,length(vec2(s.x/ecK.z,s.y/ecK.w)));
- /* the world under the shadow: a little darker and cooler, most at the edges of the frame, least on the pot: what light is left gathers on the crown */
+ float loz=1.-smoothstep(.62,1.5,length(vec2(q.x/ecK.z,q.y/ecK.w)));
+ /* pmAir: the world under it a little darker and cooler, most at the edges of the frame, least on the pot: what light is left gathers on the crown */
  float pool=smoothstep(ecP.z*1.1,ecP.z*1.1+1.0,length(p-ecP.xy));
  c*=1.-tot*(.10+.24*pool);c=mix(c,c*vec3(.85,.93,1.08),tot*.6);
- /* the moon warms and dims toward copper before anything is seen to touch it */
+ /* pmAir: the moon warms and dims toward copper before anything is seen on it, and its own light (never the haze) sinks as the phase comes on */
  float lm=dot(c,vec3(.2126,.7152,.0722)),br=smoothstep(.13,.42,lm);
  c=mix(c,vec3(1.,.67,.43)*min(lm,.78+.14*lm),loz*filt*.50*br);
- /* the penumbra: wide, soft, ahead of the body */
- float pen=(1.-smoothstep(.6,3.0,length(vec2(q.x*1.3,q.y))))*ecR.w*loz;
- /* only the moon's own light goes down, toward the level of the night air round it: the haze is left alone, so no hole is cut in the sky */
- c=mix(c,c*vec3(1.,.76,.55),pen*.45*br);
- {float l2=dot(c,vec3(.2126,.7152,.0722)),K=1.-(1.-.46*pen)*(1.-.80*cov*loz),fl=.14;c*=(min(l2,fl)+max(l2-fl,0.)*(1.-K))/max(l2,1e-4);}
- float soft=mix(.085,.30,blur),occ=(1.-smoothstep(1.-soft,1.+soft*.6,d))*pres*seen;
+ float lg=(1.-smoothstep(.90,.995,ecA.w))*(1.-smoothstep(1.1,1.75,length(vec2(q.x/ecK.z,q.y/ecK.w)))),lm2=mix(1.,pmLidM(q,ecA.w),lg);
+ {float l2=dot(c,vec3(.2126,.7152,.0722)),K=max(.80*cov*loz,.86*(1.-lm2)),fl=.14;c*=(min(l2,fl)+max(l2-fl,0.)*(1.-K))/max(l2,1e-4);}
+ float rr=min(d,1.),occ=(1.-smoothstep(1.-mix(.05,.16,blur),1.+mix(.035,.10,blur),d))*pmPhase(q/max(d,1.),ecK.x,ecR.w,mix(.24,.40,blur))*pres*seen*lm2;
  if(occ>.001){
-  /* the pot's own base, turning very slowly, out of focus when it is far from the moon */
-  float ca=cos(ecR.x),sa=sin(ecR.x);vec2 qr=vec2(ca*q.x-sa*q.y,sa*q.x+ca*q.y);
-  vec4 b=textureLod(ecB,.5+qr*ecR.y,.15+blur*3.6);vec3 bc=b.rgb/max(b.a,.3);
-  float det=dot(bc,vec3(.30,.55,.15)),rr=min(d,1.);
+  float mu=sqrt(max(1.-rr*rr,0.));vec3 n=vec3(q/max(d,1.)*rr,max(mu,.04)),bc=pmBody(q/max(d,1.)*rr,rr,blur);
+  float det=dot(bc,vec3(.30,.55,.15));
   /* how thick the oxide is, in nm: thickest in a ring where the flame sat, thinner at the middle and the edge, never even */
-  float dn=ecN(qr*2.3+4.)*.62+ecN(qr*5.3+9.)*.38;
-  float th=clamp(16.+70.*(.75*exp(-pow((rr-.5)/.38,2.))+.55*(dn-.35))+8.*det,2.,138.);
+  float dn=ecN(q*2.3+4.)*.62+ecN(q*5.3+9.)*.38,th=clamp(16.+70.*(.75*exp(-pow((rr-.5)/.38,2.))+.55*(dn-.35))+8.*det,2.,138.);
   vec3 gw=texture(glow,uv).rgb*bloom;
-  /* the near face: night air on dark iron seen almost square on, its own travelling reflections kept, and the lens's veil over it */
-  vec3 alb=mix(vec3(1.),ecFm(.88,th)/.72,.8);
-  float dv=smoothstep(.06,.62,det);vec3 face=vec3(.055,.072,.115)*(.55+1.55*dv)*mix(vec3(1.),bc/max(det,.06),.5)*alb+gw*vec3(.030,.034,.042);
-  /* the rim: moonlight from behind, grazing the turned edge. At grazing angles the film's colour is pale, as it is */
-  float rim=pow(rr,mix(11.,5.,blur)),ct=clamp(.05+.85*(1.-rr)+.03*length(s),.03,.6);
-  vec3 wrap=(c*.30+gw*.22)*ecFm(ct,th)*1.25*rim;
+  /* pmBody graded for the night: the scan's own colour kept, what shines in it let through */
+  vec3 alb=mix(vec3(1.),ecFm(.88,th)/.72,ecG2.y),body=bc*alb;float hl=smoothstep(ecG.z,ecG.w,det);
+  vec3 face=max(body*vec3(.66,.78,1.)*ecG.x+mix(vec3(det),body,1.35)*hl*hl*vec3(.88,.95,1.06)*ecG.y,0.);
+  /* pmSurface: the light of the crown below, caught along the turning rings; the marks in the scan break it */
+  float hv,sp=pmSurface(n,q,hv);face+=sp*ecL.w*(.35+1.1*det)*ecFm(hv,th)*vec3(.80,.90,1.08);face*=1.+.7*ecU.x;
+  /* pmLight: flat to the limb like the full moon, a soft fall only at the very edge, and the glow of the frame as fill */
+  face=face*mix(1.,smoothstep(0.,ecG2.z,mu),.75)+gw*vec3(.030,.034,.042);
+  /* pmLight: the limb, moonlight from behind grazing the edge, strongest where the moon's wings lie. At grazing angles the film is pale, as it is */
+  float rim=pow(rr,mix(11.,5.,blur)),ct=clamp(.05+.85*(1.-rr)+.03*d,.03,.6),wing=.45+.55*abs(q.x)/max(d,1e-3);
+  vec3 wrap=(c*.30+gw*.22)*ecFm(ct,th)*1.25*rim*wing*1.25*(1.+2.4*ecU.x);
   c=mix(c,face+wrap,occ);}
- /* totality: one quiet ring */
- if(tot>.002){float rq=max(d,1.),a=atan(q.y,q.x),e=.55+.45*pow(abs(cos(a-.22)),1.5),s1=ecN(vec2(cos(a),sin(a))*1.6+3.);
-  float I=.30*pow(rq,-6.)+.40*e*(.55+.45*s1)*pow(rq,-2.1);
-  c+=I*tot*(1.-occ)*seen*vec3(.80,.88,1.)*.24;}
- /* one soft slow glint at each contact */
- for(int k=0;k<2;k++){float f=k==0?ecA.z:ecA.w;if(f>.002){vec2 v=q-vec2(k==0?1.01:-1.01,0.);float dd=dot(v,v);c+=f*seen*(exp(-dd*24.)*.9+.18/(1.+dd*20.))*vec3(1.,.95,.86);}}
- if(ecR.z>.5){c+=vec3(1.,0.,0.)*(1.-smoothstep(0.,.03,abs(d-1.)));c+=vec3(0.,1.,0.)*(1.-smoothstep(0.,.03,abs(length(vec2(s.x/ecK.z,s.y/ecK.w))-1.)));c+=vec3(0.,.6,1.)*(1.-smoothstep(0.,.06,min(abs(s.x),abs(s.y))))*(1.-smoothstep(.3,.4,length(s)));}
+ /* pmAir: the corona. Its light is the pot's own: the outermost dust of the picture, taken at this bearing, drawn out along the radius and softened.
+    Its fall with distance is the sun's corona's (Baumbach: r^-17 + r^-7 + r^-2.5 in brightness), gathered toward the equator as streamers are at a quiet sun */
+ {float cor=ecU.w*seen*(1.+2.2*ecU.x);if(cor>.002&&d<4.){float rq=max(d,1.),a=atan(q.y,q.x),e=.50+.50*pow(abs(cos(a-.22)),1.5),s1=ecN(vec2(cos(a),sin(a))*1.6+3.);
+  float I=(2.565*pow(rq,-17.)+1.425*pow(rq,-7.)+.0532*pow(rq,-2.5)*6.*e*(.55+.45*s1))/4.04;
+  vec3 du=textureLod(ecB,.5+q/max(d,1e-3)*ecR.y*(.97-.22*min(rq-1.,1.2)),3.2).rgb;du=mix(vec3(dot(du,vec3(.3,.55,.15))),du,1.6);
+  c+=I*cor*(1.-occ)*smoothstep(.93,1.04,d)*lm2*ecA.x*(du*vec3(.85,.95,1.15)*1.7+vec3(.06,.07,.09))*ecG2.w;}}
+ /* pmBlink: the meeting edges carry light */
+ if(lg>.002){float ox=clamp(q.x/ecK.z,-1.,1.);c+=4.*lm2*(1.-lm2)*lg*seen*loz*(1.-ox*ox)*(.22+.8*ecU.x)*vec3(1.,.82,.62)*.30;}
+ /* pmHaze */
+ if(ecU.z>.002&&d<6.){float sh=.78+.22*ecN(vec2(atan(q.y,q.x)*5.,1.7+d*.3));c+=ecU.z*seen*(1.-.85*occ)*min(pmHG(d,.72),7.)*.012*sh*(1.+.8*ecU.x)*vec3(1.,.93,.82);}
+ /* pmDust: thrown from where the body was, outward, slowing under drag (v0/k)(1-exp(-k t)), drifting; each is lit from behind, so brightest near the moon */
+ if(ecU.y>0.&&ecU.y<4.2&&d<3.8){float ag=ecU.y,fade=smoothstep(0.,.10,ag)*(1.-smoothstep(2.4,4.1,ag)),acc=0.;
+  for(int i=0;i<22;i++){float fi=float(i);vec3 h=fract(sin(vec3(fi*12.9898,fi*78.233,fi*37.719)+2.3)*43758.5453);
+   float a0=h.x*6.2832,r0=.25+.7*sqrt(h.y),v0=.7+1.9*h.z,tr=v0*(1.-exp(-2.4*ag))/2.4;
+   vec2 p0=vec2((h.x*2.-1.)*1.7,-.14),pm=p0+normalize(vec2(p0.x*.6+(h.z-.5)*.6,(h.y<.5?1.:-1.)*(.5+.6*h.y)))*tr+.05*ag*vec2(sin(fi+ag*.9),cos(fi*1.7+ag*.7)),dv=q-pm;
+   float sz=.020+.032*h.x;acc+=exp(-dot(dv,dv)/(sz*sz))*pmHG(length(pm),.7)*(.45+.55*h.y);}
+  c+=acc*fade*seen*.045*(1.+.6*ecU.x)*vec3(1.,.92,.80);}
+ /* one soft slow glint where the terminator reaches the far limb, and one where it first leaves the near limb */
+ {float f=ecA.z;if(f>.002){vec2 v=q-vec2(1.01,0.);float dd=dot(v,v);c+=f*seen*(exp(-dd*24.)*.9+.18/(1.+dd*20.))*vec3(1.,.95,.86);}}
+ if(ecR.z>.5){c+=vec3(1.,0.,0.)*(1.-smoothstep(0.,.03,abs(d-1.)));c+=vec3(0.,1.,0.)*(1.-smoothstep(0.,.03,abs(length(vec2(q.x/ecK.z,q.y/ecK.w))-1.)));c+=vec3(0.,.6,1.)*(1.-smoothstep(0.,.06,min(abs(q.x),abs(q.y))))*(1.-smoothstep(.3,.4,d));}
  return c;}
 // a broken mirror: four straight breaks make up to eleven flat shards, each a hair out of true, so the far copies come apart first and the middle stays whole
 vec3 shard(vec2 q,float s){float id=0.,e=9.;for(int j=0;j<6;j++){float f=float(j);if(f>=tcuts)break;float an=6.2832*h1(s+f*1.7);vec2 n=vec2(cos(an),sin(an));float d=dot(q,n)-(h1(s+f*2.9+5.)-.5)*1.5;float in_=clamp(tcuts-f,0.,1.);id+=d>0.?exp2(f)*in_:0.;e=min(e,abs(d)+(1.-in_)*.5);}return vec3(h1(id*3.17+s)-.5,h1(id*5.71+s+2.)-.5,e);}
@@ -1593,10 +1625,10 @@ async function mount(cv,opts={}){
   u4('kLens',tier?0:.7+.6*mac,.10+.22*mac,.55*mac,.45*on)};
  // ---- the eclipse at "sun and moon". The pot's base first shows on the moon at about ECL[0], covers it on the word "sun" (ECL[1]),
  // lets it go two bars later (ECL[2]) and has faded, clear of the moon, by ECL[3]. It slows as it covers: licence, not orbit.
- const ECL=[69.8,75.12,80.97,92.6],ECRHO=0.132,ECB={n:-1,T:null,F:null,S:448,k:0.40,side:1,fr:0,lz:[2.35,1.07],fi:2.2,fo:3.6,ms:0,lms:0,ob:null,loop:14,eh:2.6,ea:1.5,live:1,gain:1};let eclSky=null;
+ const ECL=[69.8,75.12,80.97,87.52],ECRHO=0.132,ECB={n:-1,T:null,F:null,S:448,k:0.445,kd:0.575,cen:[-0.10,0.019],side:1,fr:0,lz:[2.35,1.07],fi:2.2,fo:3.6,ms:0,lms:0,ob:null,loop:18,t0:73.0,live:1,ph:-0.12,azc:1.92,azw:0.6,elc:1.05,elw:0.14,d:5,g:[6,6,6],gw:0.35,irid:0.2,eyeFix:null,sd0:1,gr:[0.75,0.5,0.3,0.9],gr2:[0.3,0.4,0.22,1],ls:[0.55,0.8,0.05,0.10,0.55],out:0};let eclSky=null;
  const ECF=Uint8Array.from(atob('8/P0/+Dg4//S0tX/yMjL/8HAw/+8u77/ubi6/7e2t/+2tLX/trSz/7Wzs/+2s7L/trOy/7azsv+2tLH/t7Sy/7e0sv+3tbL/uLWy/7i1sv+4tbL/ubay/7m2s/+5trP/ubaz/7m2s/+6trP/urez/7q3s/+6t7P/urez/7q3s//19PX/4+Pk/9bV1v/Mysz/xMLD/7+8vf+7uLj/uLW0/7aysf+0sa//tLCt/7OvrP+zrqv/s66q/7Kuqv+zrqr/s66p/7Ouqf+zrqn/s66p/7Ouqf+zrqn/s66p/7Suqf+0rqn/tK6p/7Suqf+0rqn/tK6p/7Suqf+0rqn/tK6p//b19f/m5OT/2dfX/8/My//Gw8L/wLy7/7u3tf+4s7H/ta+t/7Otqv+xq6f/sKml/6+opP+up6P/rqeh/62mof+tpqD/raWf/62ln/+tpZ//raWe/62lnv+tpJ7/raSe/62knv+spJ3/rKSd/6yknf+spJ3/rKSd/6yknf+spJ3/9/b1/+jl5P/b2Nb/0czK/8jDwf/Bu7n/vLWy/7ewrP+zrKj/sKik/66lof+so57/qqGc/6mgmv+onpn/p52X/6aclv+mm5X/pZuV/6WalP+kmpP/pJmT/6SZkv+kmZL/o5iS/6OYkv+jmJH/o5iR/6OXkf+jl5H/o5eR/6OXkf/39vX/6ebk/93Y1f/SzMn/ycK+/8K6tv+7sq7/tqyo/7Gno/+to57/qp+b/6ecmP+kmZX/opeS/6GVkP+fk4//npGN/52QjP+cj4v/m46K/5qNif+ZjIj/mYyI/5iLh/+Yiof/mIqG/5eKhv+XiYb/l4mF/5aJhf+WiYX/loiF//f29f/q5eP/3tfT/9PLx//JwLz/wbez/7qvq/+zqKT/rqKe/6mcmf+kmJX/oJSS/52Qj/+ajYz/l4qK/5WIiP+Thob/kYSE/5CCg/+OgYL/jX+B/4x+gP+LfX//inx+/4l8fv+Je33/iHp9/4h6ff+HeXz/h3l8/4Z5fP+GeHz/+Pb0/+rl4v/e1tL/0snF/8i+uf+/tLD/t6uo/6+jof+pnJv/o5aW/52Rkf+YjI3/lIeK/5CDh/+MgIX/iX2D/4Z6gf+EeH//gXV+/390fP99cnv/fHB6/3pvev95bnn/d214/3ZseP92a3f/dWp3/3Rqd/9zaXb/c2l2/3Jpdv/49fT/6uTg/93V0P/Rx8P/xru3/7yxrv+zp6X/qp+e/6KXmP+bkJP/lIqP/46Ei/+Jf4j/hHuF/393g/97c4D/d3B//3Ntff9wa3z/bWh6/2pmef9oZHj/ZmN4/2Rhd/9iYHb/YF92/19edv9eXXX/XV11/1xcdf9bXHT/W1t0//f18//p49//29PP/8/Fwf/Dubb/uK6s/62kpP+km53/m5OX/5KMkv+LhY7/g3+K/3x6h/92dYX/cHGC/2ttgP9maX//YWZ9/1xkfP9YYXv/VV96/1Fdef9OW3n/TFp4/0lYeP9HV3f/RVZ3/0NWd/9CVXb/QFV2/z9Udv8+VHb/9/Xz/+ji3v/a0s3/zMTA/7+3tP+zrKv/qKKj/52ZnP+TkZf/iomS/4GDjv95fYv/cXiI/2lzhv9iboT/W2uC/1Vngf9PZID/SWF//0Rffv8/XX3/Olt8/zZafP8yWHv/Lld7/ytWe/8oVXr/JVV6/yJUev8gVHr/HlR6/x1Uev/39PL/5+Hd/9jRzP/Kw77/vbaz/7Crqv+koaL/mZic/46Ql/+EiZP/eoOQ/3F9jf9oeIr/YHSI/1hwh/9QbIX/SWmE/0Jng/87ZIL/NWKB/y9hgf8oX4D/Il6A/xxdgP8VXH//Dlt//wBbf/8AWn//AFp//wBaf/8AWn//AFp///f08v/n4dz/2NDL/8nCvf+7tbL/r6qp/6Khov+XmZz/jJGY/4KLlP94hZH/boCP/2Z8jP9deIv/VXSJ/05xiP9Gb4f/QG2H/zlrhv8zaYX/LWiF/ydnhf8hZoT/HGWE/xZkhP8RZIT/C2SE/wRkhP8AY4T/AGSE/wBkhP8AZIT/9/Tx/+fg2//Yz8r/ysG8/7y1sf+vqqn/o6Gi/5ianf+Ok5n/hI2V/3qIk/9yhJH/aoCP/2J9jf9be4z/VHiL/052i/9IdIr/Q3OK/z9yif86cYn/N3CJ/zNvif8xb4n/L2+I/y1uiP8sboj/K26I/ytuiP8rb4n/LG+J/y1vif/38/H/6N/a/9nOyP/LwLv/vrSx/7Kqqf+moqL/nJud/5KVmv+JkJf/gYyU/3mJkv9yhpH/bIOQ/2aBj/9gf47/XH6O/1d9jf9UfI3/UXuN/056jf9Meoz/SnmM/0h5jP9HeYz/R3mM/0d5jP9HeYz/R3mN/0d6jf9Ieo3/SXqN//fy8f/o3dn/2szI/8y+uv/As7D/taqo/6qjov+hnZ7/mJia/5CTmP+JkJb/go2U/3yLk/93iZL/c4eR/2+Gkf9rhZD/aISQ/2WEkP9jg5D/YoOQ/2CDkP9fg5D/XoKQ/16DkP9eg5D/XoOQ/16DkP9fg5D/X4OQ/2CEkP9hhJD/9/Lw/+jc2f/aysf/zb26/8KysP+3qqn/rqOj/6Wen/+empv/l5aZ/5GUl/+MkZb/h5CV/4OOlP9/jZP/fIyT/3qMk/94i5L/douS/3WLkv9zi5L/c4uS/3KLkv9yi5L/couS/3KLkv9yi5L/c4yS/3OMk/90jJP/dIyT/3WNk//38fD/6NrZ/9rIx//Ou7r/w7Gw/7mpqf+xo6P/qZ+f/6ObnP+dmZr/mJeY/5SVl/+RlJb/jZOV/4uSlf+JkpT/h5KU/4aRlP+FkZT/hJGU/4ORlP+DkZT/g5KU/4OSlP+DkpT/g5KU/4OSlP+Ek5T/hJOV/4WTlf+GlJX/hpSV//bw8P/n2Nn/2cbH/825uv/DsLD/uqmp/7KjpP+soKD/p52d/6Kbm/+fmZn/m5iY/5mYl/+Xl5b/lZeW/5SXlv+Tl5X/kpeV/5GXlf+Rl5X/kJeV/5CXlf+Ql5X/kZiV/5GYlf+RmJX/kpiW/5KZlv+TmZb/k5mW/5Salv+Umpb/9u/w/+XW2f/XxMf/y7i7/8Kvsf+6qKr/s6Sl/66gof+qnp7/p52b/6Scmv+im5n/oJuY/5+al/+empf/nZqW/5yblv+cm5b/nJuW/5yblv+cnJb/nJyW/5yclv+cnJb/nZ2W/52dlv+enZb/np2W/5+elv+fnpb/oJ6W/6Cfl//07vH/4tXZ/9TDyP/Itrv/wK6y/7moq/+0pKX/r6Gh/6yfnv+qnpz/qJ6a/6edmf+mnZj/pZ2X/6Wdl/+lnpf/pJ6W/6Selv+lnpb/pZ+W/6Wflv+ln5b/pqCW/6aglv+moJb/p6GW/6ehlv+ooZb/qKGW/6milv+popb/qqKW//Pu8f/f09r/0MHJ/8W1vP+9rbL/t6ir/7Okpv+woqL/rqCe/62fnP+sn5r/q5+Z/6ufmP+rn5f/q6CX/6uglv+roJb/rKGW/6yhlv+soZb/raKW/62ilv+uopb/rqOW/6+jlv+vo5b/sKOW/7Cklv+wpJb/saSW/7Gklv+ypZb/8e3x/9vS2//Lwcr/wbW9/7qts/+1qKz/sqSm/7Ciov+voZ//r6Cc/6+gmv+voJn/r6CY/6+hl/+woZb/sKKW/7Gilv+xopX/sqOV/7Ojlf+zo5X/tKSV/7Sklf+1pJX/taWV/7allf+2pZX/t6WV/7emlf+3ppX/uKaV/7imlf/u7fL/1tLb/8fAy/+9tb7/t620/7OorP+xpab/saOi/7Cin/+xoZz/saGa/7Khmf+zoZf/s6KW/7Silv+1opX/tqOV/7ajlP+3pJT/uKSU/7iklP+5pZT/uaWU/7qlk/+7pZP/u6aT/7umk/+8ppP/vKaT/72mk/+9p5P/vaeT/+zt8v/S09z/wsHL/7m1vv+0rbT/sait/7Clp/+wo6L/saKf/7KinP+zoZr/tKKY/7Wil/+2opb/t6KV/7ijlP+5o5T/uqOT/7ukk/+8pJP/vKSS/72lkv++pZL/vqWS/7+lkv+/ppL/wKaS/8Cmkv/AppL/waaR/8Gmkf/BppH/6u3y/83T3f+9wsz/tba//7Gutf+vqa3/sKan/7Ckov+yo57/s6Kb/7Wimf+2oZf/uKKW/7milf+6opT/u6KT/7yjkv+9o5L/vqOS/7+jkf/ApJH/wKSR/8Gkkf/CpJD/wqSQ/8KlkP/DpZD/w6WQ/8SlkP/EpZD/xKWQ/8Slj//o7vL/ytXd/7rDzP+yt7//r6+1/66qrf+vpqf/sKSi/7Kjnv+0opv/tqGY/7ihlv+5oZX/u6GU/7yhk/+9oZL/v6KR/8Cikf/AopD/waKQ/8Kij//Doo//w6OP/8Sjj//Eo4//xaOO/8Wjjv/Fo47/xqOO/8ajjv/Go47/xqOO/+fv8v/I1t3/t8XM/7C5v/+tsbX/raut/6+npv+wpKH/s6Kd/7Whmv+3oJj/uaCW/7qglP+8oJP/vaCS/7+gkf/AoJD/waCP/8Kgj//DoI7/xKCO/8Sgjv/FoI3/xaCN/8agjf/GoI3/xqCN/8egjP/HoIz/x6CM/8egjP/HoIz/5vDy/8fY3f+3x83/sLu//62ytf+trK3/r6em/7Gkof+zop3/taCa/7efl/+5n5X/u56T/72ekv++npH/v56Q/8Gej//CnY7/w52O/8Odjf/EnY3/xZ2M/8WdjP/GnYz/xp2M/8edi//HnYv/x52L/8edi//HnIv/x5yL/8iciv/n8fL/yNrd/7jJzP+wvL//rrO1/66srP+vqKb/saSh/7OhnP+1n5n/t56W/7mdlP+7nJL/vZyR/76bkP+/m4//wZuO/8Kajf/Cmo3/w5qM/8SajP/Emov/xZqL/8WZi//GmYv/xpmK/8aZiv/GmYr/xpiK/8eYiv/HmIr/x5iJ/+jx8v/K293/usrM/7K+v/+vtLX/r62s/7Copv+xpKD/s6Cc/7Wemf+3nJb/uZuU/7uakv+8mZD/vZiP/7+Yjv/Al43/wZeN/8GXjP/Clov/w5aL/8OWi//ElYr/xJWK/8SViv/ElYr/xZSK/8WUif/FlIn/xZOJ/8WTif/Ek4n/6vLy/83c3f+9zMz/tb+//7K1tP+wraz/sael/7KjoP+zn5z/tZ2Y/7aalv+4mZP/uZeR/7uWkP+8lY//vZSO/76Ujf+/k4z/v5OM/8CSi//Akov/wZGK/8GRiv/BkIr/wpCK/8KQif/Cj4n/wo+J/8KOif/Bjon/wY6J/8GNif/s8vL/0d3d/8LNzP+5wL7/tLW0/7KtrP+yp6X/sqKg/7Oem/+0m5j/tZiV/7eWk/+4lJH/uZOQ/7qSj/+6kY7/u5CN/7yPjP+8joz/vY6L/72Ni/+9jYr/voyK/76Miv++i4r/vouK/76Kiv+9ion/vYmJ/72Jif+8iIn/vIiJ/+7z8v/V3tz/xs3L/73Avv+3trT/tK2r/7Ompf+yoaD/s52b/7OZmP+0lpX/tJST/7WSkf+2kJD/to6P/7eNjv+4jI3/uIuM/7iKjP+4iYz/uYmL/7mIi/+5h4v/uYeK/7iGiv+4hYr/uIWK/7iEiv+3hIr/t4OK/7aDiv+2gor/8PPy/9ne3P/Kzsv/wMC+/7q2s/+2rav/tKal/7Kgn/+ym5v/sZeY/7GUlf+ykZP/so+S/7KNkP+yi4//s4qO/7OIjv+zh43/s4aN/7OFjP+zhIz/s4OM/7KDi/+ygov/soGL/7GBi/+xgIv/sICL/7B/i/+vfov/rn6L/659i//y8/L/3d7c/87Oy//EwL3/vbWz/7isq/+0paT/sp+f/7Cam/+vlZj/r5KW/66PlP+ujJL/roqR/62IkP+tho//rYWO/62Djv+sgo3/rIGN/6yAjf+rf4z/q3+M/6p+jP+qfYz/qX2M/6h8jP+ne4z/p3uM/6Z6jP+leoz/pHmM//Pz8v/g3tv/0c7K/8fAvf+/tbP/uayr/7SkpP+xnaD/r5ic/62Umf+rkJb/qo2U/6mKk/+oh5H/p4WQ/6eDkP+mgo//pYCP/6V/jv+kfo7/o32O/6J8jv+ie43/oXuN/6B6jf+feY3/nnmN/514jf+ceI3/m3eN/5p3jf+Yd43/9PPx/+Le2//Uzcr/ycC9/8C0s/+6q6v/tKOl/7CcoP+sl5z/qZKZ/6eOl/+li5X/o4iT/6KFkv+gg5H/n4GQ/56AkP+dfo//nH2P/5p8j/+Ze4//mHqP/5d5jv+WeI7/lXiO/5N3jv+Sd47/kXaO/5B2jv+Odo//jXWP/4t1j//18/H/5N7b/9bNyv/Lv73/wrSz/7qqq/+zoqX/rpug/6mWnP+mkZn/oo2X/5+Klf+dh5T/m4ST/5iCkv+XgJH/lX6R/5N9kP+RfJD/kHuQ/456kP+NeZD/i3iP/4p4j/+Id4//h3eP/4V2j/+Edo//gnaQ/4B2kP9/dZD/fXWQ//bz8f/m3dv/2MzK/8y+vf/Cs7P/uamr/7Khpf+sm6D/ppWc/6GQmv+djJf/mYmW/5aGlP+ThJP/kIKT/42Akv+LfpL/iX2R/4d8kf+Ee5H/gnqR/4B5kP9/eZD/fXiQ/3t4kP95d5D/d3eQ/3V3kP9zd5D/cneR/3B3kf9ud5H/9/Lx/+fd2//ZzMr/zb69/8Kys/+5qav/sKGl/6maoP+jlZ3/nZCa/5iMmP+TiZb/j4aV/4uElP+HgpP/hICT/4F/kv9+fpL/e32S/3l8kf92e5H/dHuR/3F6kf9vepH/bXqR/2t5kf9peZH/ZnmR/2R5kf9ieZH/YHqR/196kf/38vH/593b/9nLyv/Nvb3/wrKz/7eoq/+uoaX/ppqh/5+Vnf+YkJr/ko2Y/42Kl/+Hh5X/g4WU/36DlP96gpP/d4CT/3N/kv9wf5L/bX6S/2p9kv9nfZL/ZH2S/2J8kv9ffJL/XXyS/1p8kv9YfJL/Vn2S/1R9kv9SfZL/UH6S//fy8f/o3Nv/2cvK/8y9vf/BsbP/tqir/6yhpf+jmqH/m5Wd/5SRm/+Njpj/h4uX/4GJlv97h5X/doWU/3KEk/9tg5P/aYKT/2aBkv9igZL/X4CS/1uAkv9YgJL/VoCS/1OAkv9RgJL/ToCS/0yAkv9KgZL/SIGS/0aBkv9FgpL/9/Lx/+jb2//Zysr/zLy9/8Cxs/+0qKv/qqGl/6Cbof+Ylp3/kJKb/4iPmf+BjJf/e4qW/3WJlf9wh5T/aoaU/2aFk/9hhZP/XYST/1mEkv9WhJL/UoSS/0+Dkv9NhJL/SoSS/0iEkv9GhJL/RISS/0KFkv9BhZL/QIaS/z+Gkv/38fH/59vb/9nJyv/Lu73/vrCz/7Ooq/+ooaX/npuh/5WXnf+Mk5v/hZGZ/32Ol/93jJb/cYuV/2uKlP9liZT/YYiT/1yIk/9Yh5L/VIeS/1GHkv9Nh5L/S4eS/0iHkv9GiJL/RIiS/0OIkv9CiZL/QYmS/0CJkv9AipL/QIqS//fx8f/n2tv/2MnK/8q7vf+9sLP/sair/6ahpv+cnKH/k5ie/4qVm/+Dkpn/e5CX/3SPlv9ujZX/aYyU/2OMk/9fi5P/WouT/1aLkv9Ti5L/UIuS/02Lkv9Li5L/SYuR/0iLkf9HjJH/RoyR/0aMkf9GjZH/Ro2R/0eOkf9IjpH/9vHx/+ba2//XyMr/ybq9/7yws/+wqKv/paKm/5udof+SmZ3/ipab/4KUmf97kpf/dJGW/2+Qlf9pj5T/ZI6T/2COk/9cjpL/WY6S/1aOkv9UjpL/Uo6R/1COkf9PjpH/T4+R/0+Pkf9Pj5H/T5CR/1CQkf9RkJH/UpGR/1ORkP/28PH/5dnb/9bHyv/Iur3/u7Cz/7CorP+loqb/m52h/5Kanf+Kl5v/g5WY/3yUl/93k5X/cZKU/2yRlP9okZP/ZZGS/2KQkv9fkJL/XZCR/1uRkf9akZH/WpGR/1mRkf9ZkZD/WZKQ/1qSkP9bkpD/XJOQ/12TkP9fk5D/YZSQ//bw8v/l2dv/1cfK/8e6vf+7sLP/r6is/6Wipv+cnqH/lJud/4yYm/+Gl5j/gJWX/3qUlf92lJT/cpOT/2+Tk/9sk5L/aZOR/2iTkf9mk5H/ZZOR/2WTkP9lk5D/ZZOQ/2WUkP9mlJD/Z5SQ/2iVj/9plY//a5WP/22Vj/9ulo//'),ch=>ch.charCodeAt(0));
  window.__ecl=()=>0;
- const ecl=Q=>{const x=sT;if(flight!=='score'||S.eclipse===0||!eclSky||!ECB.T||x<ECL[0]-2.4||x>ECL[3]+3.6){gl.uniform4f(Q.u('ecK'),9,0,1,1);return}
+ const ecl=Q=>{const x=sT;if(flight!=='score'||S.eclipse===0||!eclSky||!ECB.T||x<ECL[0]-2.4||x>ECL[3]+6.5){gl.uniform4f(Q.u('ecK'),9,0,1,1);return}
   const q5=u=>{u=clamp(u);return u*u*u*(u*(u*6-15)+10)},q3=u=>{u=clamp(u);return u*u*(3-2*u)};
   /* where the moon is, by the sky's own projection (look and aim are already inside skyAz and skyEl), and the lens's 2x2 there */
   const sAz=eclSky[0],sEl=eclSky[1],F=eclSky[2],cr=Math.cos(eclSky[3]),sr=Math.sin(eclSky[3]),mAz=eclSky[4],mEl=eclSky[5],ce=Math.cos(sEl),se=Math.sin(sEl);
@@ -1606,15 +1638,25 @@ async function mount(cv,opts={}){
   /* out of frame, at its edge, or stretched past a disc: the body and its ring fade; the dimmed world stays */
   const W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,U=Math.min(W,H),edge=Math.min(0.5*W/U-Math.abs(P0[0]),0.5*H/U-Math.abs(P0[1]));
   const seen=q5((edge+0.02)/0.12)*(1-q5((str-2.1)/1.5))*(1-q5((P0[2]-1.75)/0.55));
-  const c2=0.10,fi=ECB.fi,fo=ECB.fo,u1=(x-ECL[0])/(ECL[1]-ECL[0]),u3=Math.max(0,(x-ECL[2])/(ECL[3]-ECL[2]));
-  let off;if(x<ECL[1])off=-fi+(fi-c2)*(u1<0?2.2*u1:1-Math.pow(1-u1,2.2));else if(x<ECL[2])off=-c2+2*c2*q3((x-ECL[1])/(ECL[2]-ECL[1]));else off=c2+(fo-c2)*Math.pow(u3,1.6);
-  const ao=Math.abs(off),pres=q5((x-ECL[0])/2.4)*(1-q5((off-2.5)/1.0)),blur=0.12+0.88*q5((ao-0.6)/1.9);
-  const tot=q5((x-ECL[1]+1.0)/1.3)*(1-q5((x-ECL[2]+0.3)/2.8)),cov=0.72*q5((2.3-ao)/2.1)+0.28*tot;
-  const filt=q5((x-ECL[0]+2.2)/5.2)*(1-q5((x-88.5)/7.5)),pen=q5((x-ECL[0]+1.2)/2.6)*(1-q5((off-1.9)/1.3));
-  const g2=0.24*q5((x-ECL[1]+1.9)/1.6)*(1-q5((x-ECL[1]+0.2)/1.7)),g3=0.20*q5((x-ECL[2]+0.5)/1.5)*(1-q5((x-ECL[2]-0.9)/2.4));
-  gl.uniform2f(Q.u('ecM'),P0[0],P0[1]);gl.uniform4f(Q.u('ecJ'),Jn[1]*k,-Jn[0]*k,-Je[1]*k,Je[0]*k);gl.uniform4f(Q.u('ecK'),off,1,ECB.lz[0],ECB.lz[1]);
-  gl.uniform4f(Q.u('ecD'),filt,seen,tot,cov);gl.uniform4f(Q.u('ecA'),pres,blur,g2,g3);gl.uniform4f(Q.u('ecR'),0.018*(x-ECL[1]),ECB.k,S.eclipse===2?1:0,pen);gl.uniform3f(Q.u('ecP'),potAt[0],potAt[1],potAt[2]);
-  gl.uniform1i(Q.u('ecB'),30);gl.uniform1i(Q.u('ecF'),31);ECB.dbg={P0,str,edge,seen,off,pres,tot}};
+  /* it does not travel: the terminator comes on from the east limb and is full on the word "sun"; a second one follows it across two bars later and takes it off */
+  /* the leaving: the film's own eye blinks once, over the whole picture, on the bar (TB). As the lids meet the radiance lifts and the body goes; a beat later its dust
+     is out, then the air thickens round it. ECB.out=1 keeps the body through the blink and lets it wane afterwards instead. */
+  const TB=ECL[3],late=ECB.out?1:0,pin=-1.45+2.9*q3((x-ECL[0])/(ECL[1]-ECL[0])),pout=late?-1.45+2.9*q3((x-TB-0.7)/2.2):-9;
+  const pres=q5((x-ECL[0]+0.2)/1.6)*(late?1-q5((x-TB-2.7)/0.4):1-q5((x-TB-0.10)/0.12)),blur=0.12+0.88*(1-q5((x-ECL[0]-0.4)/3.6));
+  const tot=q5((x-ECL[1]+1.0)/1.3)*(1-q5((x-ECL[2]+0.3)/2.8)),cov=0.72*q5((x-ECL[0]-0.6)/3.8)*(1-q5((x-ECL[2]-2.2)/5.0))+0.28*tot;
+  const filt=q5((x-ECL[0]+2.2)/5.2)*(1-q5((x-88.5)/7.5)),cor=q5((x-ECL[1]+2.2)/3.0)*(1-q5((x-TB-0.5-2.2*late)/1.4))*(0.45+0.55*tot);
+  const g2=0.24*q5((x-ECL[1]+1.9)/1.6)*(1-q5((x-ECL[1]+0.2)/1.7));
+  /* the moon's own blink, half a bar before the film's, drawn the way a blink is drawn by hand: a slight widening first, a fast close, a held frame or two,
+     a slower opening that overshoots and settles. The dust leaves a beat after the edges meet, the air thickens after the dust, the radiance peaks on each close */
+  const tM=TB-1.6376,ub=x-(tM-0.37);let g3=1;if(ub>0&&ub<0.25)g3=1+0.12*q3(ub/0.25);else if(ub>=0.25&&ub<0.37)g3=1.12*(1-Math.pow((ub-0.25)/0.12,2.2));else if(ub>=0.37&&ub<0.45)g3=0;else if(ub>=0.45&&ub<0.92){const v=(ub-0.45)/0.47;g3=1-Math.pow(1-v,3)+0.10*Math.sin(Math.PI*v)*v}
+  const pulse=(t0,up,dn)=>x<t0?q3((x-t0+up)/up):Math.exp(-(x-t0)/dn),tc=TB+0.10,rad=Math.min(1.2,0.8*pulse(tM,0.14,0.5)+pulse(tc,0.16,0.6)+(late?0.7*q3((x-TB-1.2)/0.6)*(1-q5((x-TB-2.2)/0.7)):0));
+  const dAge=x-(tM+0.08),haze=0.9*q5((dAge-0.05)/0.8)*(1-q5((x-TB-0.9)/1.8));gl.uniform4f(Q.u('ecU'),rad,dAge,haze,cor);
+  /* the light on the turned iron comes from the crown below and swings a little with the travelling eye */
+  {const vx=potAt[0]-P0[0],vy=potAt[1]-P0[1],lx=vx*Jn[1]*k-vy*Jn[0]*k,ly=-vx*Je[1]*k+vy*Je[0]*k,ll=Math.hypot(lx,ly)||1,sw=ECB.ls[1]*Math.cos(6.2831853*(x-ECB.t0)/ECB.loop),cs=Math.cos(sw),sn=Math.sin(sw);
+   gl.uniform4f(Q.u('ecL'),(lx*cs-ly*sn)/ll,(lx*sn+ly*cs)/ll,ECB.ls[0],ECB.ls[2]);gl.uniform2f(Q.u('ecS'),ECB.ls[3],ECB.ls[4])}
+  gl.uniform2f(Q.u('ecM'),P0[0],P0[1]);gl.uniform4f(Q.u('ecJ'),Jn[1]*k,-Jn[0]*k,-Je[1]*k,Je[0]*k);gl.uniform4f(Q.u('ecK'),pin,1,ECB.lz[0],ECB.lz[1]);
+  gl.uniform4f(Q.u('ecD'),filt,seen,tot,cov);gl.uniform4f(Q.u('ecA'),pres,blur,g2,g3);gl.uniform4f(Q.u('ecR'),0,ECB.k,S.eclipse===2?1:0,pout);gl.uniform3f(Q.u('ecP'),potAt[0],potAt[1],potAt[2]);
+  gl.uniform4fv(Q.u('ecG'),ECB.gr);gl.uniform4fv(Q.u('ecG2'),ECB.gr2);gl.uniform1i(Q.u('ecB'),30);gl.uniform1i(Q.u('ecF'),31);ECB.dbg={P0,str,edge,seen,pin,pres,tot,rad,dAge}};
  const mirArr=new Float32Array(9);
  const mirrors=(Q,mid)=>{const on=flight==='score',G=on?tube(sT):null;gl.uniform1i(Q.u('feath'),5);{const[a,b,k]=birdNow(sT);gl.uniform3f(Q.u('bird'),a,b,on?k:0)}gl.uniform1fv(Q.u('mat_[0]'),on?matterNow(sT):NONE);if(G)gl.uniform1f(Q.u('kspin'),0);if(G&&mats[4]>0){mats[4]*=0.6;gl.uniform1fv(Q.u('mat_[0]'),mats)}
   iceSeamU(Q,mid,G);gl.uniform1f(Q.u('tw'),G?G.w:9);if(!G)return;{const b=bareNow(sT);gl.uniform1f(Q.u('tplain'),b?1:0);gl.uniform1f(Q.u('tnose'),0);{const e=b===2&&typeof owlEyes==='function'?owlEyes(sT,gl.drawingBufferWidth,gl.drawingBufferHeight):null,a=new Float32Array(6);if(e)e.slice(0,2).forEach((d,i)=>a.set(d,i*3));gl.uniform3fv(Q.u('towl[0]'),a)}gl.uniform1f(Q.u('tdust'),G.dust);gl.uniform1f(Q.u('tkp'),Math.max(0.6,mid[2]/0.235));gl.uniform1f(Q.u('tsong'),sT)}mirArr.set(G.mir);gl.uniform3fv(Q.u('mir[0]'),mirArr);gl.uniform1i(Q.u('tn'),tier?Math.min(12,G.n):G.n);gl.uniform1f(Q.u('tmag'),G.mag);gl.uniform1f(Q.u('tmut'),G.mut);gl.uniform1f(Q.u('tcr'),G.crack);gl.uniform1f(Q.u('tseed'),G.seed);gl.uniform1f(Q.u('tpulse'),G.pulse);gl.uniform1f(Q.u('tlit'),G.lit);gl.uniform1f(Q.u('tcuts'),0.6+5.4*G.trip);gl.uniform1f(Q.u('tk'),1+(Math.max(0.75,mid[2]/(0.185+(Math.max(mid[2],0.185)-0.185)*G.rise))-1)*G.crown);gl.uniform1f(Q.u('tcrown'),G.crown);gl.uniform1f(Q.u('tpot'),mid[2]);
@@ -2468,21 +2510,25 @@ async function mount(cv,opts={}){
   {const d=sub(C,eye),z=Math.max(0.1,dot(d,fw));potAt=[dot(d,right)*f/z/Umin,-dot(d,down)*f/z/Umin,f*R/z/Umin];gl.uniform3f(Q.u('pot'),dot(d,right)*f/z,-dot(d,down)*f/z+Umin*0.012*Math.sin(t*0.5),f*R/z);gl.uniform1f(Q.u('pigeon'),S.pigeon)}
   gl.uniform1f(Q.u('moonAz'),sky.moon[0]+18*Math.sin(t*0.05));gl.uniform1f(Q.u('moonEl'),sky.moon[1]-13);
   sky.colours.forEach((c,i)=>gl.uniform3fv(Q.u('c'+i),mul(hex(c),S.sky)));gl.uniform1fv(Q.u('line[0]'),sky.skyline);gl.drawArrays(gl.TRIANGLES,0,3);
-  ECB.fr++;{const ecLive=ECB.live&&flight==='score'&&sT>ECL[0]-2.6&&sT<ECL[3]+3.8&&(!tier||(ECB.fr&1));
+  ECB.fr++;{const ecLive=ECB.live&&flight==='score'&&sT>ECL[0]-2.6&&sT<ECL[3]+3.2&&(!tier||(ECB.fr&1));
   if(S.eclipse!==0&&ECB.fr>3&&(ECB.n!==N||ecLive)){const t0=performance.now(),first=ECB.n!==N,au=gl.getParameter(gl.ACTIVE_TEXTURE),Z=ECB.S,sd=ECB.side;ECB.n=N;
    if(!ECB.T){gl.activeTexture(gl.TEXTURE31);ECB.F=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ECB.F);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,32,48,0,gl.RGBA,gl.UNSIGNED_BYTE,ECF);
     for(const kk of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,kk,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.activeTexture(gl.TEXTURE30);ECB.T=target(Z,Z)}
-   const fb=mul(up,-sd),rb=norm(e1),db=cross(fb,rb),Eb=add(C,up,sd*R*8),fo=Z*ECB.k*8,Vb=[rb[0],db[0],fb[0],0,rb[1],db[1],fb[1],0,rb[2],db[2],fb[2],0,-dot(rb,Eb),-dot(db,Eb),-dot(fb,Eb),1];
-   if(first||!ECB.ob||ECB.ob.length!==N){ECB.ob=new Int32Array(N);const ob=ECB.ob;for(let k=0;k<N;k++){ob[k]=k;depth[k]=fb[0]*pos[k*3]+fb[1]*pos[k*3+1]+fb[2]*pos[k*3+2]}ob.sort((a,b)=>depth[b]-depth[a])}
-   /* the travelling eye: only the colour is worked out from here */
-   const ph=6.2831853*sT/ECB.loop,Ee=first&&!ecLive?Eb:add(add(add(C,up,sd*R*ECB.eh),e1,R*ECB.ea*Math.cos(ph)),e2,R*ECB.ea*Math.sin(ph));
+   /* the eye really travels, and the picture is taken through a shift lens: the film plane stays parallel to the base and the base's own plane is held
+      exactly where it was in the picture, so the outline and every mark on the base stand still while whatever lies off that plane slides: the walls a little,
+      the mirrored world beneath the metal a great deal. That sliding is the pot's living reflection. */
+   const lp=6.2831853*(sT-ECB.t0)/ECB.loop,ev=ECB.eyeFix||[ECB.azc+ECB.azw*Math.cos(lp),ECB.elc+ECB.elw*Math.sin(lp),ECB.d],ce=Math.cos(ev[1]),se=Math.sin(ev[1]);
+   const Ee=add(add(add(C,e1,R*ev[2]*ce*Math.cos(ev[0])),e2,R*ev[2]*ce*Math.sin(ev[0])),up,R*ev[2]*se),dE=sub(Ee,C);
+   const fb=mul(up,-sd),rb=norm(e1),db=cross(fb,rb),Z0=Math.max(0.2*R,sd*(dot(dE,up)-ECB.ph*R)),rb2=add(rb,fb,(dot(dE,rb)-ECB.cen[0]*R)/Z0),db2=add(db,fb,(dot(dE,db)-ECB.cen[1]*R)/Z0),fo=Z*ECB.kd*Z0/R;
+   const Vb=[rb2[0],db2[0],fb[0],0,rb2[1],db2[1],fb[1],0,rb2[2],db2[2],fb[2],0,-dot(rb2,Ee),-dot(db2,Ee),-dot(fb,Ee),1];
+   if(first||!ECB.ob||ECB.ob.length!==N||ECB.sd0!==sd){ECB.sd0=sd;ECB.ob=new Int32Array(N);const ob=ECB.ob;for(let k=0;k<N;k++){ob[k]=k;depth[k]=fb[0]*pos[k*3]+fb[1]*pos[k*3+1]+fb[2]*pos[k*3+2]}ob.sort((a,b)=>depth[b]-depth[a])}
    const Qb=P.splat,sb=(n,v)=>gl.uniform1f(Qb.u(n),v);gl.useProgram(Qb.p);gl.bindVertexArray(splatVAO);gl.activeTexture(au);gl.bindTexture(gl.TEXTURE_2D,dataTex);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,ECB.ob,gl.DYNAMIC_DRAW);
    gl.bindFramebuffer(gl.FRAMEBUFFER,ECB.T.f);gl.viewport(0,0,Z,Z);gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
    gl.uniformMatrix4fv(Qb.u('view'),false,Vb);gl.uniform2f(Qb.u('focal'),fo,fo);gl.uniform2f(Qb.u('vp'),Z,Z);gl.uniform3fv(Qb.u('cam'),Ee);gl.uniform1i(Qb.u('nA'),nA);gl.uniform1i(Qb.u('uCopy'),0);
-   for(const n of['aperture','uBok','uZone','uSwirl','uFlow','uRipple','uTwist','uStretch','uSpin','uHue','uWave','uExt','uScatter','uSplit','uRise','uBeat','uGhost','uDim','uLevel','uVoiceS','uForm','uIrid','uDrag','uPull','uWarp','uLights'])sb(n,0);
+   for(const n of['aperture','uBok','uZone','uSwirl','uFlow','uRipple','uTwist','uStretch','uSpin','uHue','uWave','uExt','uScatter','uSplit','uRise','uBeat','uGhost','uDim','uLevel','uVoiceS','uForm','uDrag','uPull','uWarp','uLights'])sb(n,0);sb('uIrid',ECB.irid);
    sb('uSize',1);sb('uSat',1);sb('uExpo',1);sb('uReveal',1);sb('mixv',1);sb('focusD',R*8);
-   gl.uniform3f(Qb.u('uG'),ECB.gain,ECB.gain,ECB.gain);gl.uniform3f(Qb.u('uTint'),1,1,1);gl.uniform3f(Qb.u('uGrav'),0,0,0);gl.uniform3f(Qb.u('uVoice'),0,0,0);
+   {const gb=ECB.g,gw=ECB.gw,gp=6.2831853*(sT-ECB.t0)/(ECB.loop*1.5);gl.uniform3f(Qb.u('uG'),gb[0]*Math.exp(gw*Math.sin(gp)),gb[1]*Math.exp(gw*Math.sin(gp+2.1)),gb[2]*Math.exp(gw*Math.sin(gp+4.2)))}gl.uniform3f(Qb.u('uTint'),1,1,1);gl.uniform3f(Qb.u('uGrav'),0,0,0);gl.uniform3f(Qb.u('uVoice'),0,0,0);
    gl.uniform4fv(Qb.u('uHit[0]'),new Float32Array(16));gl.uniform4fv(Qb.u('uTap[0]'),new Float32Array(16));gl.uniform4fv(Qb.u('uRip[0]'),new Float32Array(24));gl.uniform4f(Qb.u('uFinger'),0,0,0,0);gl.uniform4f(Qb.u('uMus'),0,9,0,0);gl.uniform2f(Qb.u('uPotS'),0,0);
    gl.uniform3fv(Qb.u('uMoonL[0]'),[0,-1,0.5,0,1,0.5]);gl.uniform3fv(Qb.u('uMoonC[0]'),[0.75,0.78,0.84,0.75,0.78,0.84]);gl.uniform1fv(Qb.u('uStr[0]'),new Float32Array(12));
    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,N);
@@ -2589,7 +2635,7 @@ async function mount(cv,opts={}){
  const eyeSee={lum:0,top:0,n:0,ok:true,buf:null,was:-1,want:0};
  const eyeDo=(w,ht,dt,scene,pyr)=>{if(!EYE||S.eye<=0)return;const b=pyr[pyr.length-1];
   if(eyeSee.ok&&(eyeSee.n++%8)===0){if(!eyeSee.buf||eyeSee.buf.length!==b.w*b.h*4)eyeSee.buf=new Float32Array(b.w*b.h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,b.f);gl.readPixels(0,0,b.w,b.h,gl.RGBA,gl.FLOAT,eyeSee.buf);if(gl.getError()){eyeSee.ok=false}else{let m=0,M=0;const a=eyeSee.buf;for(let i=0;i<a.length;i+=4){const l=0.3*a[i]+0.55*a[i+1]+0.15*a[i+2];m+=l;if(l>M)M=l}eyeSee.lum=m/(a.length/4);eyeSee.top=M}gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
-  const x=sT;if(flight==='score'){for(const g of[0.06])if(eyeSee.was<g&&x>=g&&x-g<0.5&&!(g<1&&TUBE.on))EYE.blink(g<1?0.8:1.3)}eyeSee.was=x;
+  const x=sT;if(flight==='score'){for(const g of[0.06,87.52])if(eyeSee.was<g&&x>=g&&x-g<0.5&&!(g<1&&TUBE.on))EYE.blink(g<1?0.8:1.3)}eyeSee.was=x;
   eyeSee.want=Math.max(clamp((eyeSee.top-0.24)/0.12)*0.4,flight==='score'?0.85*triNow(x):0,window.__ecl?window.__ecl(x):0);EYE.hand.squint=eyeSee.want>0.03?eyeSee.want*S.eye:null;
   EYE.hand.tear=flight==='score'&&x>266?0.16*ease((x-266)/5)*S.eye:null;                                 // and at the bench, at the very end
   EYE.step({dt,t:Math.max(x,3.7),song:8,calm:false,long:DUR+3.6,record:true,low:snd.level||0});

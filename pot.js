@@ -10,7 +10,7 @@ window.Pot = (() => {
   let cv = null, stage = null, opening = false, ready = false, want = false, state = 'up', u = 0, idle = 0, scripts = null, n = 0, at = 0;
   // the film's code is only fetched when darkling is near
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
-  const code = () => scripts || (scripts = (window.SplatStage ? Promise.resolve() : script('pot/eye.js?v=20270101-fresh1').then(() => script('pot/splat-stage.js?v=20270101-fresh1'))).catch(e => { scripts = null; throw e; }));
+  const code = () => scripts || (scripts = (window.SplatStage ? Promise.resolve() : script('pot/eye.js?v=20270101-fresh2').then(() => script('pot/splat-stage.js?v=20270101-fresh2'))).catch(e => { scripts = null; throw e; }));
   function open() {
     if (cv || opening) return; opening = true;
     code().then(() => {
