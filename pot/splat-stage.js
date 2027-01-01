@@ -271,7 +271,7 @@ const iceFS=`#version 300 es
 precision highp float;
 uniform sampler2D uA,uBl,uBody,uCau; uniform highp sampler2D uFilm;
 uniform vec2 vp,uMoon,uWd,uExt,uFr; uniform vec3 uO,uPot,uML; uniform mat3 uRm; uniform vec4 uCk[4],uCg[4];
-uniform float T,uFz,uHf,uHb,uSd,uFrost,uCol,uWet,uMurk,uOut,uMoonI,uHalo,uHaloR,uBreath,uWin,uGain;
+uniform float T,uFz,uHf,uHb,uSd,uFrost,uCol,uWet,uMurk,uOut,uMoonI,uHalo,uHaloR,uBreath,uWin,uGain,uSdB,uIris,uAirK,uBub,uCkD,uTint,uUnd,uHairK;
 in vec2 uv; out vec4 o;
 float ih(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
 vec2 ih2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}
@@ -287,7 +287,7 @@ vec4 icell(vec2 q){vec2 i=floor(q),f=fract(q);float d1=9.,d2=9.;vec2 id=vec2(0.)
 /* fern frost: seven plumes from the rim, a shaft and barbs, as a feather has. And a creeping rime between them */
 float ifrost(vec2 q,float gr,out float spark){float fr=0.;vec4 n1=texture(uBody,q*1.7+.3);
  for(int k=0;k<7;k++){float fk=float(k);float an=fk*.8976+.35+.3*sin(fk*2.1);vec2 b=vec2(1.1*uFr.x*cos(an),uFr.y*sin(an));vec2 e=normalize(-b+vec2(.22*sin(fk*1.7),.3*cos(fk*2.3)));vec2 fp=vec2(-e.y,e.x);
-  float L=(.26+.20*fract(fk*.618))*min(uFr.x,uFr.y)/.4,g=clamp(gr*1.35-.3*fract(fk*.37),0.,1.);vec2 dq=q-b;float x=dot(dq,e)+(n1.r-.5)*.035,y=dot(dq,fp)+(n1.g-.5)*.035;y+=(fract(fk*.5)<.25?-.9:.9)*x*x;
+  float L=.55*(.26+.20*fract(fk*.618))*min(uFr.x,uFr.y)/.4,g=clamp(gr*1.35-.3*fract(fk*.37),0.,1.);vec2 dq=q-b;float x=dot(dq,e)+(n1.r-.5)*.035,y=dot(dq,fp)+(n1.g-.5)*.035;y+=(fract(fk*.5)<.25?-.9:.9)*x*x;
   float u=x/L;if(u<0.||u>1.)continue;float tip=g-u;if(tip<0.)continue;
   float ay=abs(y),W=.20*L*pow(sin(3.1416*pow(u,.75)),.7)*min(1.,tip*5.);if(ay>W)continue;float env=smoothstep(W,W*.5,ay);
   float sb=x-ay*(.75+.3*fract(fk*.77));float fib=texture(uBody,vec2(sb*(7./L)+fk*.37,ay*1.3+fk*.11)).a,fib2=texture(uBody,vec2((x+ay*1.5)*(17./L),ay*3.1+.5)).a;
@@ -308,16 +308,18 @@ void main(){
  float U=min(vp.x,vp.y);vec2 p=(uv-.5)*vp/U;vec3 rv=normalize(vec3(p,uFz));vec3 r=rv*uRm;
  if(r.z<.02){o=vec4(0.);return;}
  vec2 s0=r.xy/r.z;
- /* the near face leans a little, so it meets the lens along a line and not all at once */
- float num=-uHf*(1.+dot(uWd,uO.xy))-uO.z;float wipe=-num/uSd+dot(p,vec2(.35,1.1));float inF=smoothstep(-1.,1.,wipe);
+ /* the trailing face is a little hollow too: it lets go of the middle of the lens first and the frame edges last */
+ float ee=length(p*2.*U/vp)/1.4142;float num=-uHf*(1.+dot(uWd,uO.xy))-uO.z;float wipe=-num/uSd-uIris*.35*(1.-ee)+1.1*(texture(uBody,p*.8+.63).g-.5)+.4*(texture(uBody,p*3.1+.2).r-.5);float inF=smoothstep(-1.,1.,wipe);
  float dzA=max(num/max(1.+uHf*dot(uWd,s0),.2),0.)*(1.-inF);
- if(uHb-uO.z<=0.){o=vec4(0.);return;}
+ /* the leading face comes from behind us and is a little hollow, so it takes the lens from the frame edges inward */
+ float dIn=uHb-uO.z;float wB=dIn/uSdB-uIris*(1.-ee)+1.0*(texture(uBody,p*.9+.31).r-.5)+.4*(texture(uBody,p*3.7).g-.5);float inB=smoothstep(-1.,1.,wB);
+ if(inB<.002){o=vec4(0.);return;}
  vec3 A=vec3(uO.xy+s0*dzA,uO.z+dzA);float rl0=length(vec3(s0,1.)),distA=dzA*rl0,nr=smoothstep(.02,.30,distA)*(1.-inF);
  /* what is on the near face */
  vec4 ce=icell(A.xy*11.+3.);float bord=smoothstep(.06,.0,ce.z)*uCol*smoothstep(.35,.62,texture(uBody,A.xy*.8+.7).g);
  float melt;vec3 wt=iwet(A.xy,melt);wt*=uWet;
  float spark;float fr=ifrost(A.xy,uFrost,spark)*(1.-.9*melt*uWet)*nr;spark*=nr;
- vec2 und=(texture(uBody,A.xy*.31+.2).rg-.5)*.10;
+ vec2 und=(texture(uBody,A.xy*.31+.2).rg-.5)*.10*uUnd;
  /* the cracks: which side of each we are on, and the hairline where it meets the face */
  vec2 tiltC=vec2(0.);float hair=0.,hairS=0.,flash=0.;
  for(int i=0;i<4;i++){float age=uCg[i].x;if(age<0.)continue;vec2 c=uCk[i].xy;float al=uCk[i].z,be=uCk[i].w;vec2 td=vec2(cos(al),sin(al)),n2=vec2(-td.y,td.x);
@@ -327,7 +329,7 @@ void main(){
   float hl=smoothstep(.0020,.0004,abs(dA))*span;hairS=mix(hairS,abs(sA)/max(len,.01),hl);hair=max(hair,hl);flash+=hl*exp(-age*5.)+span*exp(-age*9.)*.15*smoothstep(.06,.0,abs(dA));}
  vec2 nf=(ce.xy*.14*uCol+und+wt.xy*.55+tiltC)*nr;
  /* into the ice */
- vec2 s1=s0/mix(1.31,1.,inF)-nf*.24;float thick=uHb-A.z;vec3 rd=vec3(s1,1.);float rl=length(rd);vec3 Bq=A+rd*thick;
+ vec2 s1=s0/mix(1.31,1.,inF)-nf*.24;float thick=max(uHb-A.z,.002);vec3 rd=vec3(s1,1.);float rl=length(rd);vec3 Bq=A+rd*thick;
  float esoft=.012+.03/(distA+.08);float covA=mix(1.-smoothstep(1.-esoft,1.+esoft,iedge(A.xy)),1.,inF),covB=1.-smoothstep(.985,1.015,iedge(Bq.xy));
  float a=max(covA,covB);if(a<.003){o=vec4(0.);return;}
  float rim=abs(covA-covB);
@@ -336,9 +338,9 @@ void main(){
  for(int i=0;i<4;i++){float age=uCg[i].x;if(age<0.)continue;vec2 c=uCk[i].xy;float al=uCk[i].z,be=uCk[i].w*(1.+1.5*uOut);vec2 td=vec2(cos(al),sin(al)),n2=vec2(-td.y,td.x);
   float sA=dot(A.xy-c,td),sd=uCg[i].z;float wob=.004*sin(sA*23.+sd*9.)+.002*sin(sA*61.+sd*4.)+.005*(ih(vec2(floor(sA*7.+sd),sd))-.5);float len=uCg[i].y*(1.-exp(-age*6.))+.03*age/(age+6.);
   vec3 N=vec3(n2*cos(be),sin(be));float den=dot(N,rd);if(abs(den)<1e-4)continue;float th=(wob-dot(N,A-vec3(c,0.)))/den;vec3 hq=A+rd*th;float s=dot(hq.xy-c,td);
-  if(th>0.&&th<thick&&abs(s)<len&&th<tH){tH=th;hN=N;hS=abs(s)/max(len,.01);hOpen=uCg[i].w;hAge=age;}}
+  if(th>0.&&th<min(thick,uCkD)&&abs(s)<len&&th<tH){tH=th;hN=N;hS=abs(s)/max(len,.01);hOpen=uCg[i].w;hAge=age;}}
  /* the cloud in it, and the moon's light caught in the cloud */
- float jt=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),tau=0.,Tr=1.,clF=1.;vec3 Lv=vec3(0.);vec2 mla=uML.xy/uML.z,mls=mla/1.31;vec2 pm=uMoon*mix(1.,1./1.31,inF);
+ float jt=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),tau=0.,Tr=1.,clF=1.;vec3 Lv=vec3(0.);vec2 mla=uML.xy/uML.z,mls=mla/1.31;vec2 pm=uMoon*mix(1.,1./1.06,inF);
  float fwd=pow(max(dot(normalize(vec3(s0,1.)),normalize(vec3(mix(mla,mls,inF),1.))),0.),5.),ph=.42+1.4*fwd;
  float wd=length(p-uPot.xy)/(uPot.z*1.7+.18);float win=uWin*exp(-wd*wd)*(.80+.20*uBreath);float mcol=mix(.55+.9*ce.w,1.,max(inF,1.-uCol));float lodc=clamp(log2(max(thick*length(s1-mls)*.9*256./8.,2.4)),0.,4.5);
  for(int k=0;k<8;k++){float t=(float(k)+jt)/8.*thick;vec3 q=A+rd*t;
@@ -350,11 +352,11 @@ void main(){
  /* air frozen in: planes of bubbles, each a dark ring with a crescent on the moon's side. Inside, they come past the lens */
  float bdk=0.,blt=0.;float k0=ceil(A.z/.11+.02);vec2 ml2=normalize(uML.xy+vec2(.001,.002));
  for(int jb=0;jb<4;jb++){float kk=k0+float(jb),wz=kk*.11;if(wz>uHb)break;float t=wz-A.z;vec3 q=A+rd*t;float dist=(dzA+t)*rl;
-  vec2 g=q.xy*8.5+ih2(vec2(kk,1.7))*9.;vec2 i=floor(g),f=fract(g)-.5;vec2 hh=ih2(i+kk*.73);float ex=step(.60,ih(i+hh.yx*3.+1.9));vec2 c=(hh-.5)*.5;float lg=step(.62,hh.y);float rad=mix(.03+.14*hh.x*hh.x,.03+.05*hh.x,lg);vec2 dv=f-c;vec2 fz=normalize(q.xy+vec2(.013,.007));dv=mix(dv,vec2(dot(dv,fz)/2.8,dot(dv,vec2(-fz.y,fz.x))),lg);float dd=length(dv);
+  vec2 g=q.xy*8.5+ih2(vec2(kk,1.7))*9.;vec2 i=floor(g),f=fract(g)-.5;vec2 hh=ih2(i+kk*.73);float ex=step(1.-.40*uBub,ih(i+hh.yx*3.+1.9));vec2 c=(hh-.5)*.5;float lg=step(.62,hh.y);float rad=mix(.03+.14*hh.x*hh.x,.03+.05*hh.x,lg);vec2 dv=f-c;vec2 fz=normalize(q.xy+vec2(.013,.007));dv=mix(dv,vec2(dot(dv,fz)/2.8,dot(dv,vec2(-fz.y,fz.x))),lg);float dd=length(dv);
   float aa=.01+.012/(dist+.04);float disc=ex*smoothstep(rad+aa,rad-aa,dd);float fd=smoothstep(.0,.05,dist)*exp(-tau*t/max(thick,.01)*1.5)*(1.-.12*float(jb));float rk=smoothstep(rad*.4,rad,dd);
   bdk=max(bdk,disc*rk*.55*fd);blt+=(disc*rk*(.15+max(dot(dv/max(dd,.001),ml2),0.))*fd*.6+disc*(1.-rk)*.07*fd)*(1.-.45*lg);}
  /* out through the far face: each colour bent a little differently, more at every flaw */
- vec2 nbk=(texture(uBody,Bq.xy*.37+.6).gr-.5)*.09*(1.+1.6*inF);vec2 so=s1*1.31+nbk*.31;
+ vec2 nbk=(texture(uBody,Bq.xy*.37+.6).gr-.5)*.09*(uUnd+1.6*inF);vec2 so=s1*mix(1.31,1.06,inF)+nbk*.31;
  float flaw=clamp(bord*.6+wt.z*.5+hair+rim,0.,1.);float disp=.05+.45*flaw;vec2 dev=so-s0;
  float bl=clamp(tau*2.6+fr*4.+(1.-smoothstep(.02,.30,distA))*(1.-inF)*2.5+wt.z*.5,0.,5.);
  vec3 tr=vec3(seen(s0+dev*(1.-disp),bl).r,seen(so,bl).g,seen(s0+dev*(1.+disp),bl).b);
@@ -365,31 +367,34 @@ void main(){
    float fk=clamp(smoothstep(.55,1.,hS)+.35*(.5+.5*sin(hS*31.+tH*40.)),0.,1.);vec3 F=ifilm(.3+.6*abs(sin(hS*5.+p.x*3.)),.82+.30*(1.-hS)+.04*sin(tH*30.));
    float mk=tir*hOpen*.8;tr=mix(tr,mc*mix(vec3(1.),F*1.3,fk*.8)*.94+vec3(.6,.8,1.)*(exp(-hAge*5.)*.35+(.07+.16*clF)*inF*uMoonI),mk);}}
  vec3 moonC=vec3(.66,.82,1.)*uMoonI*uGain;
- vec3 col=tr*Tr*exp(-vec3(.50,.16,.07)*thick*rl*.9)*(1.-bdk)*(1.-.16*bord*nr);
+ vec3 col=tr*Tr*exp(-vec3(.50,.16,.07)*thick*rl*.9*uTint)*(1.-bdk)*(1.-.16*bord*nr);
  float mw=1.-.55*exp(-wipe*wipe*.4);col+=Lv*moonC*1.35*mw+blt*moonC*(.25+.75*clF)+lamL*.11*ph*(1.-.6*win)*moonC;
  /* seen from inside, the sheets of light all lean to the moon */
  vec2 dm=s0-mls;float dl=length(dm),tha=atan(dm.y,dm.x)/6.2831853;float shf=mix(textureLod(uCau,vec2(tha*2.,.07*log(dl+.02)+T*.003),2.4).g,textureLod(uCau,vec2(tha*5.+.3,.11*log(dl+.02)+.5-T*.002),1.9).r,.4)*6.;
  col+=max(shf-.55,0.)*.50/(1.+3.*dl)*((1.-Tr)+.12)*(.30+.70*inF)*moonC;
  /* and the same light goes on into the air between the ice and us */
  float airL=0.,loda=clamp(log2(max(dzA*length(s0-mla)*.9*256./6.,5.)),0.,5.);for(int k=0;k<6;k++){float t=dzA*(float(k)+jt)/6.;vec3 q=vec3(uO.xy+s0*t,uO.z+t);airL+=textureLod(uCau,(q.xy+(uHb-q.z)*mla)*.9+vec2(.13,.71),loda).b*3.;}
- col+=min(airL*distA*.016*ph,.30)*(1.-inF)*exp(-tau*1.5)*moonC;
+ col+=min(airL*distA*.016*ph,.30)*uAirK*(1.-inF)*exp(-tau*1.5)*moonC;
  /* seen from underneath at a glancing angle the wet face is a mirror */
  float cs=r.z/length(r);float fres=(.02+.98*pow(1.-cs,5.))*(1.-inF);vec3 vr=uRm*vec3(s0,-1.);vec3 refl=vr.z>.05?textureLod(uBl,.5+uFz*vr.xy/vr.z*U/vp,2.).rgb:vec3(.008,.012,.02);col=mix(col,refl,fres*.8);
  /* frost over it */
  float mg=exp(-dot(p-pm,p-pm)*1.4);
  vec3 fcol=seen(so,5.)*1.15+vec3(.50,.66,.82)*(.06+.26*clF*(.35+mg))*uMoonI;col=mix(col,fcol,fr*.86);col+=spark*vec3(.8,.9,1.)*.22*(.4+uMoonI);
  col+=wt.z*nr*pow(max(dot(normalize(wt.xy+1e-4),normalize(pm-p+1e-4)),0.),6.)*.10*moonC;
- vec3 Fh=ifilm(.35+.5*abs(sin(hairS*4.+p.y*2.)),.82+.30*(1.-hairS));col+=hair*nr*mix(vec3(.75,.88,1.),Fh,.6)*.5*(.5+uMoonI)+flash*nr*vec3(.7,.85,1.)*.6;
+ vec3 Fh=ifilm(.35+.5*abs(sin(hairS*4.+p.y*2.)),.82+.30*(1.-hairS));col+=(hair*nr*mix(vec3(.75,.88,1.),Fh,.6)*.5*(.5+uMoonI)+flash*nr*vec3(.7,.85,1.)*.6)*uHairK;
  col+=rim*vec3(.30,.56,.66)*(.10+.5*clF)*(.25+.75*texture(uBody,A.xy*2.1+Bq.xy*1.3).a)*(.3+uMoonI)+bord*nr*clF*.04*moonC;
  /* a halo at twenty-two degrees: what ice does to a moon. Red on the inside edge */
- float hr=length(p-pm);float ringH=smoothstep(uHaloR*.93,uHaloR,hr)*exp(-(hr-uHaloR)/(uHaloR*.16));vec3 hc=mix(vec3(1.,.72,.50),vec3(.70,.85,1.),smoothstep(uHaloR,uHaloR*1.12,hr));col+=ringH*hc*uHalo*.11*uMoonI;
+ float hr=length(p-pm);float ringH=smoothstep(uHaloR*.93,uHaloR,hr)*exp(-(hr-uHaloR)/(uHaloR*.16));vec3 hc=mix(vec3(1.,.72,.50),vec3(.70,.85,1.),smoothstep(uHaloR,uHaloR*1.12,hr));col+=ringH*hc*uHalo*.085*uMoonI;
  /* someone breathing on the far side of the glass */
  col+=exp(-(wd-1.05)*(wd-1.05)*7.)*uWin*uBreath*vec3(.5,.6,.7)*.035;
  /* the line where the face crosses the lens */
  col+=exp(-wipe*wipe*2.5)*vec3(.5,.7,.85)*.12*(.3+clF)*uMoonI;
+ /* where the cold has just reached the lens: a breath of frost behind the front, gone again as we sink in; and the bright line of the front itself */
+ float rb=smoothstep(.1,1.2,wB)*(1.-smoothstep(1.2,5.5,wB));float rc=.6+.8*(texture(uBody,p*1.3+.7).r-.5);
+ col=mix(col,seen(so,5.)*1.05+vec3(.50,.66,.82)*(.06+.14*clF)*uMoonI,rb*rc*.7);col+=exp(-wB*wB*1.5)*vec3(.55,.74,.90)*.30*(.35+clF)*uMoonI;
  /* never to white */
  float top=max(col.r,max(col.g,col.b));col/=1.+.9*max(top-.62,0.);
- a*=1.-uOut;o=vec4(col*a,a);}`;
+ a*=(1.-uOut)*inB;o=vec4(col*a,a);}`;
 const tubeFS=`#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
 uniform sampler2D uPic,uFilm; uniform vec2 vp,uPa; uniform mat3 uR; uniform vec3 uP,uL; uniform vec4 uK,uV; vec3 uAvg; uniform float uPicK;
@@ -607,7 +612,7 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i)
 void main(){
  vec3 p=aP.xyz/4000.; vec3 n=vec3(aN.yz/32000.,0.); n.z=sqrt(max(0.,1.-dot(n.xy,n.xy)));
  /* iron has two sides: the back of each piece is its front again */
- p.z*=uSide; n.z*=uSide; vH=abs(p.z); vO=p+vec3(uSeed*7.3,uSeed*3.1,0.);
+ vH=abs(p.z); p.z*=uSide*(1.-.86*uMelt); n.z*=uSide; vO=p+vec3(uSeed*7.3,uSeed*3.1,0.);
  /* where this point stands once its piece is home */
  float c=cos(at_.z),s=sin(at_.z); vD=vec3(mat2(c,s,-s,c)*p.xy+at_.xy,p.z);
  /* the end: where the dust touches the bench a ring goes out through the iron, slowly, as through thin ice: the metal rides it */
@@ -618,20 +623,15 @@ void main(){
   vec2 gl2=mat2(c,-s,s,c)*gr;
   p.xy+=gl2*.20;p.z+=hg*.36;n=normalize(n-vec3(gl2*.75*uSide,0.));vR=hg;}
  vec3 w=(M*vec4(p,1.)).xyz; n=mat3(M)*n;
- /* molten: it lets go in strands, each its own speed, and the runs gather into streams */
- float m=uMelt,m2=m*m;
- if(m>0.){float run=ns(vec2(w.x*5.5+uSeed*3.1,uSeed)),run2=ns(vec2(w.x*17.,uSeed+9.)),cell=ns(w.xy*3.+uSeed);
-  w.y-=m2*(.10+4.4*run*run*run+.8*run2*run2)*(.45+.55*cell);
-  w.x-=sin(6.2832*(w.x*2.1+uSeed))*.065*m2+m2*.08*(ns(vec2(w.y*2.+uSeed,w.x*3.))-.5);
-  float bead=m*(1.-m)*4.;
-  w.z=w.z*(1.+.9*bead*run)-m2*.10+.035*bead*sin(w.y*7.-T*2.5+run*20.);
-  n=normalize(n+vec3(0.,.55*m,0.));}
+ /* (1 Jan) no melting: the rosette wastes away where it stands. uMelt is how far gone it is */
+ float m=uMelt;
  vW=w; vN=n; vU=vec2(aP.w,aN.x)/32000.; vM=m; vec4 q=VP*vec4(w,1.); vZ=q.w; gl_Position=q;}`;
 const manFS=`#version 300 es
 precision highp float;
 uniform sampler2D uIron,uRelief;
 uniform vec3 uEye,uL,uAmb,uAmbAt,uTx,uTy; uniform vec2 uMoonW,uFog; uniform vec4 uIgn[5]; uniform float uIgnH[5],uIgnT[5];
-uniform float T,uHeat,uSeed,uRel,uKey,uBare,uTd,uHome,uFocus,uCaus,uShaft,uDim,uEnd,uErode,uRim; uniform vec3 uMoonS; uniform vec4 uBurn[6];
+uniform float T,uHeat,uSeed,uRel,uKey,uBare,uTd,uHome,uFocus,uCaus,uShaft,uDim,uEnd,uErode,uRim,uFoc; uniform vec3 uMoonS; uniform vec4 uBurn[6];
+uniform sampler2D uThin; uniform vec4 uThinR; uniform vec3 uVo; uniform float uArr,uHm,uThinOn;
 in vec3 vW,vN,vO,vD; in vec2 vU; in float vH,vM,vZ,vR;
 layout(location=0)out vec4 o; layout(location=1)out vec4 o1;
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}
@@ -655,8 +655,12 @@ float caus(vec2 p,float t){vec2 w=p+.35*vec2(sin(p.y*2.1+t*.7),sin(p.x*1.7-t*.6)
 float shaft(vec2 p){vec2 d=p-uMoonW;float a=atan(d.x,-d.y)*1.15+T*.010;
  float v=.50+.34*sin(9.*a+1.)+.24*sin(15.*a+2.6)+.08*sin(23.*a);v=clamp((v-.36)/.42,0.,1.);return mix(1.,v*v*(3.-2.*v),uShaft);}
 void main(){
- float k0=.62*ns(vec2(vO.x*13.,vO.y*1.1))+.38*ns(vO.xy*4.5);
- if(k0<vM*1.5-.60)discard;
+ /* the rosette's leaving (1 Jan, Laurie: "the mesh gets thinner and thinner and thinner whilst changing color ... and dissolves"). uThin holds, for every place on the rosette,
+    how late it goes: its edges first, then the flats, last the centre line of each bar and the crests of the relief; so every bar narrows from both sides to a wire, the wire breaks, and the bits go out */
+ float thE=0.;
+ if(vM>0.){float F=uThinOn>.5?texture(uThin,(vU-uThinR.xy)*uThinR.zw).r:clamp(vH/uHm,0.,1.)*(.46+.24*ns(vO.xy*5.+uSeed)+.29*ns(vO.xy*27.+uSeed*3.)),late=smoothstep(.5,.95,vM);
+  F-=.16*late*(ns(vO.xy*38.+3.)-.35);F+=.13*late*step(.84,h2(floor(vO.xy*95.)));
+  float th=-.06+1.14*pow(vM,1.2),dF=F-th;if(dF<0.)discard;thE=1.-smoothstep(0.,.075,dF);}
  /* the cremation: fire starts where the dust has touched and crawls through the iron itself. bq: seconds since it passed this place */
  float bq=-99.,er=0.,ne=1.;
  if(uEnd>.5){float tb=1e4;for(int i=0;i<6;i++){vec4 g=uBurn[i];if(g.w>0.)tb=min(tb,g.z+length(vD.xy-g.xy)/g.w);}
@@ -676,7 +680,6 @@ void main(){
   float sp=uHome*smoothstep(g.z+uIgnH[i]*(1.+.3*(n1-.5)),min(g.z-.2,.6),dd);
   /* the skin thickens with time, so each place goes through the colours in their order */
   oxI=max(oxI,sp*smoothstep(0.,.22,uIgnT[i]));dI=max(dI,sp*uIgnT[i]);}
- t=max(t,vM*(.72+.30*n1));
  float burnt=0.,frost=0.;
  if(uEnd>.5){burnt=smoothstep(0.,.4,bq);float rimE=smoothstep(er+.085,er+.01,ne)*step(.02,er);
   if(bq>0.)t=max(t,1.12*exp(-bq/.42)+.34*exp(-bq/2.4)+rimE*(.25+.75*exp(-bq/3.2)));
@@ -692,7 +695,7 @@ void main(){
  vec3 a=pow(texture(uIron,vU).rgb,vec3(2.2));
  float sh=shaft(vW.xy),key=uKey*(.04+1.25*sh);
  vec3 moon=vec3(.74,.84,1.08);
- vec3 paint=a*(nl*moon*key*2.3+vec3(.012,.018,.036)*(.6+.4*Nd.y))+moon*pow(nh,42.)*.30*key+vec3(.20,.30,.55)*pow(1.-nv,3.)*.11*uKey;
+ vec3 paint=a*(nl*moon*key*2.0+vec3(.013,.021,.046)*(.22+1.05*max(Nd.y,0.)+.18*max(-Nd.y,0.)))+moon*pow(nh,42.)*.30*key+vec3(.20,.30,.55)*pow(1.-nv,3.)*.17*uKey;
  /* bare steel, and its colours: straw first, then bronze, purple, blue. They turn with the angle, as a feather's do */
  float ox=max(uBare,oxI),burn=smoothstep(.02,.30,ox);
  float d=max(uBare*uTd,80.*dI)*(.82+.36*n2)+8.*n3*burn;
@@ -714,6 +717,7 @@ void main(){
   vec3 sc_=vec3(.045,.047,.058)*(nl*moon*key*1.6+.06*uKey)+moon*pow(nh,26.)*.25*key;
   col=mix(col,mix(sc_,stE,smoothstep(.30,.62,ns(vO.xy*4.3+1.))),burnt);}
  /* whatever is hot lights whatever is near it, and its light comes broken into a moving net of colour */
+ col*=uFoc;   /* (1 Jan, Laurie: light shows what to look at) a piece at rest sits more than a stop under the one now forming; the light thrown by hot iron, below, is not dimmed */
  vec3 da=uAmbAt-vW; float dl=dot(da,da),toward=.30+.70*max(0.,dot(Nd,normalize(da+vec3(0.,0.,.4))));
  vec3 base=mix(mix(a,vec3(.5),burn*.7),vec3(.30,.30,.33),burnt);
  col+=base*uAmb*toward/(1.+dl*.22);
@@ -724,8 +728,20 @@ void main(){
  col*=uDim; col+=vec3(.80,.90,1.15)*mb*(pow(1.-nv,1.6)*1.5+.10)*uKey;
  col+=vec3(.36,.52,.95)*pow(1.-nv,2.2)*uRim;
  col=col*(1.-.92*clamp(t*1.7,0.,1.))+E;
+ /* as it thins it takes the voice's colouring: silver with a breath of colour that follows the note, brighter as the voice is louder; the wasting edge is the brightest: fine wire catches the moon */
+ if(vM>0.&&uArr>.5){
+  /* arriving: the same wasting run backwards, out of the cold: motes, threads, silver wire, lace thickening into iron. Rime lies on it while it forms, in ferns, and clears as it becomes solid */
+  float hk=clamp(uHeat*1.4,0.,1.),a_=smoothstep(0.,.55,vM)*(1.-.85*hk),fz=.35+.65*ns(vO.xy*34.+2.);
+  vec3 cold=vec3(.74,.86,1.08),wire=cold*(.04+.50*nl*uKey*(.3+.9*sh)+.9*pow(nh,24.)*uKey+.34*pow(1.-nv,2.));
+  float fern=pow(max(ns(vO.xy*vec2(58.,13.)+7.)*ns(vO.yx*vec2(52.,11.)+3.),0.),.5);
+  col=mix(col,wire,a_)+cold*(thE*(.30+.5*a_)+step(.986,h2(floor(vO.xy*150.)))*fz*1.8*smoothstep(.04,.5,vM)+fern*.22*smoothstep(.08,.7,vM))*uKey*(1.-.8*hk);}
+ else if(vM>0.){vec3 vo=(vec3(.82,.90,1.)+.26*cos(6.2832*(ns(vO.xy*9.)*.6+uVo.y*.5)+vec3(0.,2.1,4.2)))*(.6+.5*uVo.z);
+  float live=.72+.55*uVo.x*(.5+.5*sin(T*7.+vO.x*31.+vO.y*19.)),a_=smoothstep(0.,.36,vM);
+  vec3 wire=vo*(.05+.55*nl*uKey*(.3+.9*sh)+.9*pow(nh,24.)*uKey+.30*pow(1.-nv,2.))*live;
+  col=mix(col,wire,a_)+vo*thE*(.55+.9*uVo.x+.7*a_)*live*(.35+.65*a_);}
  /* the night takes what goes far into it */
  float fog=exp(-max(0.,vZ-uFog.x)*uFog.y);
+ fog*=smoothstep(.45,2.7,vZ);
  o=vec4(max(col,0.)*fog,fog);
  /* how far from the plane the lens is set on: near things are large and soft */
  o1=vec4(clamp(abs(1./max(vZ,.05)-1./uFocus)*2.3-.04,0.,1.),0.,0.,1.);}`;
@@ -893,7 +909,7 @@ void main(){vec2 sz=vec2(textureSize(uPic,0)),px=1./sz;
  float co=clamp(max(texture(uCoc,uv).r,max(textureLod(uCoc,uv,2.5).r*1.3,textureLod(uCoc,uv,4.5).r*1.7)),0.,1.),lod=co*5.0*min(sz.x,sz.y)/800.+co*1.2;
  vec4 c=texture(uPic,uv)*.5+(texture(uPic,uv+px*vec2(.6,.6))+texture(uPic,uv+px*vec2(-.6,.6))+texture(uPic,uv+px*vec2(.6,-.6))+texture(uPic,uv+px*vec2(-.6,-.6)))*.125;
  if(lod>.3){vec2 r=px*exp2(lod)*.55;float l=max(0.,lod-1.);
-  vec4 s=(textureLod(uPic,uv+r*vec2(.5,.2),l)+textureLod(uPic,uv+r*vec2(-.2,.5),l)+textureLod(uPic,uv+r*vec2(-.5,-.2),l)+textureLod(uPic,uv+r*vec2(.2,-.5),l))*.25;
+  vec4 s=(textureLod(uPic,uv+r*vec2(.5,.2),l)+textureLod(uPic,uv+r*vec2(-.2,.5),l)+textureLod(uPic,uv+r*vec2(-.5,-.2),l)+textureLod(uPic,uv+r*vec2(.2,-.5),l)+textureLod(uPic,uv+r*vec2(.22,.30),l)+textureLod(uPic,uv+r*vec2(-.30,.22),l)+textureLod(uPic,uv+r*vec2(-.22,-.30),l)+textureLod(uPic,uv+r*vec2(.30,-.22),l)+textureLod(uPic,uv,l+.5))/9.;
   c=mix(c,s,smoothstep(.3,1.,lod));}
  vec3 g=textureLod(uPic,uv,3.5).rgb*.12+textureLod(uPic,uv,5.5).rgb*.20; float gl=max(g.r,g.g);
  vec3 air=g*vec3(1.,.72,.5)*smoothstep(.02,.4,gl);
@@ -1135,7 +1151,7 @@ void main(){int q=gl_VertexID/6,c=gl_VertexID%6,i=q%4,j=q/4;
 const feaFS=`#version 300 es
 precision highp float;
 in vec2 vM; in vec3 vW,vY,vX,vN; in float vZ; flat in vec4 vF; flat in vec4 vG; flat in vec2 vH;
-uniform vec3 uEye,uL,uC,uUp,uGlowC,uAmb; uniform float uR,uMoonI,uSolid,uFocus,uAp,uGlow,uGain,T;
+uniform vec3 uEye,uL,uC,uUp,uGlowC,uAmb; uniform float uR,uMoonI,uSolid,uFocus,uAp,uGlow,uGain,T; uniform vec4 uBarP[4],uBarD[4];
 out vec4 o;
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -1196,17 +1212,32 @@ void main(){
   alb=mix(alb,vec3(.36,.24,.15),clamp(bar*.80,0.,1.)); alb=mix(alb,vec3(.47,.46,.48),clamp(veil*.42,0.,1.));
   alb=mix(alb,vec3(.10),drop*.9); alb=mix(alb,vec3(.97),pearl);
   alb=mix(alb,mix(vec3(.96,.95,.93),alb,.5),1.-pile);
-  float nl=dot(Nb,uL),same=max(nl,0.),thru=max(-nl,0.);
-  float ng=dot(Nb,Lg),gs=max(ng,0.),gt=max(-ng,0.);
-  float ao=(1.-vH.x*(1.-outer)*smoothstep(.40,1.,uu))*mix(1.,.25+.75*smoothstep(0.,.42,t),vH.y);
+  /* ---- how a feather takes light (1 Jan 2027; after Padron-Griffe et al. 2024, "A Surface-based Appearance Model for Pennaceous Feathers").
+     A vane is not a sheet: it is barbs, each carrying two rows of finer barbules, with gaps between. Three things follow, and all three are here:
+     soft body light (the pith inside each barb scatters: so the key wraps round instead of cutting off); separate glints from the barbs and from the two rows of barbules,
+     weighted by which of them can be seen from where we are; and light straight through the gaps, most when we look square-on, closing as the feather turns edge-on. */
+  float nl=dot(Nb,uL),same=clamp((nl+.32)/1.32,0.,1.),thru=clamp((-nl+.08)/1.08,0.,1.);
+  float ng=dot(Nb,Lg),gs=clamp((ng+.35)/1.35,0.,1.),gt=max(-ng,0.);
+  /* shadow: under its neighbour, under the coverts, deep at the root where the feathers lie on one another, across its own width on the side away from the light, and close to the iron it rests on */
+  float lat=dot(vX,uL),over=mix(.66,1.,smoothstep(-.8,.6,vM.x*sign(lat+1e-5)*min(abs(lat)*2.5,1.)));
+  float barSh=1.;for(int i=0;i<4;i++){if(uBarP[i].w<=0.)continue;vec3 bv=vW-uBarP[i].xyz,bd_=uBarD[i].xyz;float al_=dot(bv,bd_),dd_=length(bv-bd_*al_);barSh*=mix(1.,.38+.62*smoothstep(uBarP[i].w*.8,uBarP[i].w*3.4,dd_),step(abs(al_),uBarD[i].w));}
+  float ao=(1.-vH.x*(1.-outer)*smoothstep(.40,1.,uu))*mix(1.,.25+.75*smoothstep(0.,.42,t),vH.y)*over*mix(1.,.50+.50*smoothstep(.02,.42,t),.75)*barSh;
+  /* the sky is a dome: more of it reaches what faces up */
+  vec3 sky=uAmb*mix(.40,1.25,.5+.5*Nb.y);
+  float graze=1.-nv,wbb=smoothstep(.15,.85,graze),wt=(.07+.24*loose)*nv*nv*(1.-.5*k2)*step(sdv,0.);
+  vec3 Tp=normalize(Tb+Cb),Td=normalize(Tb-Cb); float wd=clamp(.5+.9*dot(V,Cb),0.,1.);
+  vec3 Hh=normalize(uL+V),Hg=normalize(Lg+V);
+  float fB=pow(max(0.,1.-pow(dot(Tb,Hh),2.)),28.),fP=pow(max(0.,1.-pow(dot(Tp,Hh),2.)),9.),fD=pow(max(0.,1.-pow(dot(Td,Hh),2.)),9.),fG=pow(max(0.,1.-pow(dot(Tb,Hg),2.)),14.);
   vec3 warm=alb*vec3(1.,.93,.82);
-  vec3 cb=alb*(uAmb+moon*(.85*same+.08)+uGlowC*gI*(.9*gs+.05))*ao;
-  vec3 ct=warm*(moon*thru*(.40+1.2*fwd)+uGlowC*gI*gt*1.2)*ao*ao;
-  vec3 Hh=normalize(uL+V); float th_=dot(Tb,Hh),fib=pow(max(0.,1.-th_*th_),24.);
-  vec3 spec=moon*fib*.28*(same+.4*thru+.06)*ao;
-  vec3 sheen=(uAmb+moon*(.30+.70*max(same,thru))+uGlowC*gI*.4)*pow(1.-nv,2.)*.50*pile*ao;
+  vec3 cb=alb*(sky+moon*(.64*same+.03)+uGlowC*gI*(.85*gs+.04))*ao;
+  vec3 ct=warm*(moon*thru*(.30+1.1*fwd)+uGlowC*gI*gt*1.1)*ao*mix(ao,1.,.4);
+  vec3 spec=moon*(fB*.24*(1.-.7*wbb)+(fP*(1.-wd)+fD*wd)*.17*(.35+.65*wbb))*(same+.35*thru+.04)*ao+uGlowC*gI*fG*.22*ao;
+  vec3 sheen=(sky*1.2+moon*(.25+.60*max(same,thru))+uGlowC*gI*.4)*pow(graze,2.2)*.42*pile*ao*vec3(.92,.96,1.05);
   vec3 irid=(.5+.5*cos(6.2832*(vec3(0.,.33,.67)+nv*1.3+hb*.35)))*moon*.05*pow(1.-nv,3.);
-  c=(cb+ct)*1.02+spec+sheen+irid;
+  c=cb+ct+spec+sheen+irid;
+  /* the moon straight through the lattice, when it is behind the feather */
+  c+=moon*wt*pow(max(dot(-V,uL),0.),8.)*1.6;
+  cv*=1.-wt;
   c*=(1.-line)*(.92+.16*h1(bid*.7+seed*3.))*(.74+.26*smoothstep(.02,.14,ax));
   a=cv*mix(.86+.14*bu,1.,max(clamp(bar*.3,0.,1.),drop));
   float rs=(.034*(1.-.80*t)+.006)*mix(1.,.6,k2)*smoothstep(-.035,.0,t),cs=smoothstep(pxv,-pxv,ax-rs)*step(t,.975)*mix(1.,.55,k2);
@@ -1254,6 +1285,21 @@ vec3 matter(vec3 c,vec2 q){float l=dot(c,vec3(.3,.5,.2));
  return c;}
 // THE TUNNEL. Three true mirrors down the walls of a tube, our eye at one end and the living scene at the other. Every ray is walked from mirror to mirror until it gets there.
 // tw how near the mirrors stand, tmag how much of the scene is gathered into the mouth, tcr how far the glass is out of true, tmut how far the picture is flowing between two shapes
+/* ---- what is left of the ice: its three cracks, as hairlines in the air, then as the three edges of the first triangle of mirrors, then as motes (see iceSeamU) */
+uniform vec4 isA[3],isK[3],isD[3]; uniform vec2 isC; uniform float isOn;
+float isH(vec2 v){return fract(sin(dot(v,vec2(41.3,289.1)))*43758.5453);}
+vec3 iceSeam(vec3 c,vec2 p){if(isOn<.5)return c;ivec2 ts=textureSize(tex,0);float px=1./float(min(ts.x,ts.y));vec3 add=vec3(0.);
+ for(int i=0;i<3;i++){float br=isK[i].x;if(br<.003)continue;vec2 A=isA[i].xy,ab=isA[i].zw-A;float L=length(ab);if(L<1e-4)continue;vec2 td=ab/L,n=vec2(-td.y,td.x),ap=p-A;float t=dot(ap,td)/L,e=dot(ap,n);
+  if(abs(e)>.10||t<-.08||t>1.08)continue;
+  float sd=isK[i].z,sA=(t*2.-1.)*isK[i].w,wob=.004*sin(sA*23.+sd*9.)+.002*sin(sA*61.+sd*4.)+.005*(isH(vec2(floor(sA*7.+sd),sd))-.5);float el=e-wob*isK[i].y;
+  float wd=1.1*px+.00035,ends=smoothstep(-px/L,px/L,t)*(1.-smoothstep(1.-px/L,1.+px/L,t)),NN=56.,cell=floor(clamp(t,0.,.9999)*NN),dis=isD[i].x;
+  float alive=dis<=0.?1.:step(dis,isH(vec2(cell,sd+7.)));
+  vec3 F=film(.40+.5*abs(sin(t*5.+sd)),.86+.20*t);F/=max(F.r,max(F.g,F.b))+.03;vec3 col=mix(vec3(.70,.85,1.),F,isD[i].z);
+  add+=col*br*exp(-el*el/(wd*wd))*ends*alive;
+  if(dis>0.)for(int j=-3;j<=3;j++){float cj=cell+float(j);if(cj<0.||cj>=NN)continue;float r=isH(vec2(cj,sd+7.));if(r>dis)continue;float age=(dis-r)*isD[i].w;if(age>2.6)continue;
+   vec2 pm=A+ab*((cj+.5)/NN),dc=normalize(isC-pm+1e-5);float h=isH(vec2(cj,sd+3.));pm+=dc*(.010*age+.005*age*age)+n*(h-.5)*.030*min(age,1.6)+td*(isH(vec2(cj,sd+5.))-.5)*.020*min(age,1.6);
+   float dd=length(p-pm),rs=1.5*px+.0006*age;add+=col*br*exp(-dd*dd/(rs*rs))*exp(-age*1.25)*.75;}}
+ float l=max(c.r,max(c.g,c.b));return c+add*(1.-.85*smoothstep(.40,.85,l));}
 // ---- THE TRUE KALEIDOSCOPE, lifted from Vessel. What lies in the cell at the far end of the tube (blades.js, 25 Dec 2026). Nothing here is a picture of anything.
 // A few thin curved blades hang in oil on black. Each is a real film: dark until light, eye and blade agree on an angle, then one deep colour.
 // "feather" cuts fine ribs into them, each rib tilted a hair differently, so light runs along it like light on a wing.
@@ -1319,39 +1365,52 @@ vec2 kfold(vec2 v){for(int j=0;j<8;j++){bool ok=true;for(int i=0;i<3;i++){float 
 vec2 gemd(vec2 p,float px,out float gq){float z=0.,z2=1e3;vec2 g=vec2(0.);for(int i=0;i<24;i++){bool in8=i<8;float an=(in8?float(i)*.7853982:float(i)*.3926991+.1963495)+kGem.w,s=(in8?1.:1.75)*kGem.y,t=in8?kGem.x:kGem.x*1.38;vec2 e=vec2(cos(an),sin(an));float q=-s*(dot(p,e)-t);if(q<z){z2=z;z=q;g=e*s;}else z2=min(z2,q);}
  float gap=(z2-z)/max(kGem.y,.001);gq=1.-smoothstep(0.,.007+px,gap);if(dot(g,g)<1e-6)return p;
  vec3 rd=normalize(vec3(p,1.)),n=normalize(vec3(g,1.));vec3 q=refract(rd,vec3(0.,0.,-1.),1./2.417);q=refract(q,-n,2.417);if(dot(q,q)<.01)q=normalize(vec3(-rd.xy,rd.z));return q.xy/max(q.z,.25);}
-uniform vec2 ecM; uniform vec4 ecK; uniform vec4 ecD; uniform vec4 ecA;
+uniform vec2 ecM; uniform vec4 ecK,ecD,ecA,ecJ,ecR; uniform vec3 ecP; uniform sampler2D ecB,ecF;
 float ecH(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
 float ecN(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(ecH(i),ecH(i+vec2(1.,0.)),f.x),mix(ecH(i+vec2(0.,1.)),ecH(i+vec2(1.,1.)),f.x),f.y);}
-vec3 eclipse(vec3 c,vec2 p){
- if(ecK.y<.0005)return c;
- /* the sky lens stretches the moon along ecA.xy by ecK.y and across it by ecK.z: work in the unstretched sky */
- vec2 ax=ecA.xy,ay=vec2(-ax.y,ax.x),w=p-ecM,s=vec2(dot(w,ax)/ecK.y,dot(w,ay)/ecK.z),q=s-vec2(ecK.x,-.10*ecK.x);
- float d=length(q),a=atan(q.y,q.x),dm=length(s),tot=ecD.z,cov=ecD.w;
- /* shadow bands: thin wavy bars of light and dark that run over plain ground in the last moments, from the air's own turbulence */
- if(ecK.w>.002){float wv=dot(p,vec2(.42,.91))*150.+7.*ecN(p*6.+vec2(ecA.z*.5,0.))+ecA.z*7.5,b=sin(wv)*.6+sin(wv*.47+1.7)*.4;c*=1.+ecK.w*.17*b*smoothstep(-.40,-.62,dot(w,ay));}
- /* the world under the umbra: darker, cooler */
- c*=1.-.42*tot;c=mix(c,c*vec3(.80,.90,1.10),tot*.7);
- /* the limb is not smooth: mountains and valleys */
- float limb=1.+.010*(ecN(vec2(a*34.,3.))-.5)+.016*(ecN(vec2(a*8.,7.))-.5),occ=1.-smoothstep(limb-.02,limb+.02,d);
- /* what is left of the light round the covered moon goes down with the cover */
- c*=1.-.86*cov*(1.-smoothstep(1.,2.3,length(vec2(s.x/3.3,s.y/1.5))))*(1.-occ);
- c*=1.-.985*occ;
- /* earthshine on the dark face */
- c+=vec3(.010,.014,.022)*occ*tot*(.55+.45*ecN(q*5.+3.));
- if(tot>.003){float rr=max(d,1.),e=pow(abs(cos(a-.22)),1.6),s1=ecN(vec2(a*2.3+1.7,.3)),s2=ecN(vec2(a*7.+5.,log(rr)*1.6)),s3=ecN(vec2(a*36.,log(rr)*.9+2.));
-  float I=.85*pow(rr,-6.)+(.16+.84*e)*(.30+.70*s1*s1)*(.50+.60*s2)*1.05*pow(rr,-1.9)+.22*s3*(1.-.7*e)*pow(rr,-3.);
-  c+=I*tot*(1.-occ)*vec3(.84,.91,1.)*1.25;
-  /* the chromosphere and three prominences, the colour of hydrogen */
-  float ring=smoothstep(1.,1.012,d)*(1.-smoothstep(1.02,1.07,d)),pr=0.;
-  for(int i=0;i<3;i++){float ai=float(i)*2.3+.9,h=1.05+.05*ecH(vec2(float(i),2.));pr+=exp(-pow((mod(a-ai+9.42478,6.28319)-3.14159)/.05,2.))*(1.-smoothstep(1.,h+.05,d))*step(limb,d);}
-  c+=vec3(1.,.16,.30)*tot*(ring*.35*(.5+.5*ecN(vec2(a*20.,1.)))+pr*.9);}
- /* Baily's beads: the last light through the valleys of the limb, going out one by one; and the diamond */
- for(int k=0;k<2;k++){float f=k==0?ecD.x:ecD.y,bd=k==0?max(ecA.w,0.):max(-ecA.w,0.),a0=k==0?0.:3.14159;if(bd>.002||f>.002){
-   float da=mod(a-a0+9.42478,6.28319)-3.14159,nb=ecN(vec2(a*55.,11.+float(k)*5.)),th=1.-bd;
-   float beads=smoothstep(th,th+.12,nb)*exp(-pow(da/.24,2.))*exp(-pow((d-1.02)/.075,2.));c+=vec3(1.,.96,.88)*beads*2.6*step(.002,bd);
-   vec2 v=q-vec2(cos(a0),sin(a0));float dd=length(v),core=exp(-dd*dd*60.),halo=1./(1.+dd*dd*26.),ang=atan(v.y,v.x)+.35,sp=pow(abs(cos(ang*2.)),40.)*exp(-dd*1.6)+pow(abs(cos(ang*2.+.785)),90.)*exp(-dd*3.2)*.5;
-   c+=f*(core*3.2+halo*.85+sp*.9*(1.-.6*occ))*vec3(1.,.97,.90);}}
- if(ecD.x<-.5){float o=abs(length(s)-1.);c+=vec3(1.,0.,0.)*(1.-smoothstep(0.,.03,o));}
+/* the oxide film on the iron: what it reflects at this angle and this thickness (nm), looked up from the computed table; returned for the screen */
+vec3 ecFm(float ct,float d){vec3 r=texture(ecF,vec2(clamp(ct,.02,.98),(clamp(d,0.,141.)/3.+.5)/48.)).rgb;return pow(r,vec3(.909));}
+vec3 eclipse(vec3 c,vec2 p,vec2 uv){
+ if(ecK.y<.5)return c;
+ /* ecJ is the inverse of the sky lens at the moon: s is the true sky, east and north, in radii of the body */
+ vec2 w=p-ecM,s=vec2(dot(w,ecJ.xy),dot(w,ecJ.zw)),q=s-vec2(ecK.x,-.10*ecK.x);
+ float d=length(q),filt=ecD.x,seen=ecD.y,tot=ecD.z,cov=ecD.w,pres=ecA.x,blur=ecA.y;
+ float loz=1.-smoothstep(.62,1.5,length(vec2(s.x/ecK.z,s.y/ecK.w)));
+ /* the world under the shadow: a little darker and cooler, most at the edges of the frame, least on the pot: what light is left gathers on the crown */
+ float pool=smoothstep(ecP.z*1.1,ecP.z*1.1+1.0,length(p-ecP.xy));
+ c*=1.-tot*(.10+.24*pool);c=mix(c,c*vec3(.85,.93,1.08),tot*.6);
+ /* the moon warms and dims toward copper before anything is seen to touch it */
+ float lm=dot(c,vec3(.2126,.7152,.0722)),br=smoothstep(.13,.42,lm);
+ c=mix(c,vec3(1.,.67,.43)*min(lm,.78+.14*lm),loz*filt*.50*br);
+ /* the penumbra: wide, soft, ahead of the body */
+ float pen=(1.-smoothstep(.6,3.0,length(vec2(q.x*1.3,q.y))))*ecR.w*loz;
+ /* only the moon's own light goes down, toward the level of the night air round it: the haze is left alone, so no hole is cut in the sky */
+ c=mix(c,c*vec3(1.,.76,.55),pen*.45*br);
+ {float l2=dot(c,vec3(.2126,.7152,.0722)),K=1.-(1.-.46*pen)*(1.-.80*cov*loz),fl=.14;c*=(min(l2,fl)+max(l2-fl,0.)*(1.-K))/max(l2,1e-4);}
+ float soft=mix(.085,.30,blur),occ=(1.-smoothstep(1.-soft,1.+soft*.6,d))*pres*seen;
+ if(occ>.001){
+  /* the pot's own base, turning very slowly, out of focus when it is far from the moon */
+  float ca=cos(ecR.x),sa=sin(ecR.x);vec2 qr=vec2(ca*q.x-sa*q.y,sa*q.x+ca*q.y);
+  vec4 b=textureLod(ecB,.5+qr*ecR.y,.15+blur*3.6);vec3 bc=b.rgb/max(b.a,.3);
+  float det=dot(bc,vec3(.30,.55,.15)),rr=min(d,1.);
+  /* how thick the oxide is, in nm: thickest in a ring where the flame sat, thinner at the middle and the edge, never even */
+  float dn=ecN(qr*2.3+4.)*.62+ecN(qr*5.3+9.)*.38;
+  float th=clamp(16.+70.*(.75*exp(-pow((rr-.5)/.38,2.))+.55*(dn-.35))+8.*det,2.,138.);
+  vec3 gw=texture(glow,uv).rgb*bloom;
+  /* the near face: night air on dark iron seen almost square on, its own travelling reflections kept, and the lens's veil over it */
+  vec3 alb=mix(vec3(1.),ecFm(.88,th)/.72,.8);
+  float dv=smoothstep(.06,.62,det);vec3 face=vec3(.055,.072,.115)*(.55+1.55*dv)*mix(vec3(1.),bc/max(det,.06),.5)*alb+gw*vec3(.030,.034,.042);
+  /* the rim: moonlight from behind, grazing the turned edge. At grazing angles the film's colour is pale, as it is */
+  float rim=pow(rr,mix(11.,5.,blur)),ct=clamp(.05+.85*(1.-rr)+.03*length(s),.03,.6);
+  vec3 wrap=(c*.30+gw*.22)*ecFm(ct,th)*1.25*rim;
+  c=mix(c,face+wrap,occ);}
+ /* totality: one quiet ring */
+ if(tot>.002){float rq=max(d,1.),a=atan(q.y,q.x),e=.55+.45*pow(abs(cos(a-.22)),1.5),s1=ecN(vec2(cos(a),sin(a))*1.6+3.);
+  float I=.30*pow(rq,-6.)+.40*e*(.55+.45*s1)*pow(rq,-2.1);
+  c+=I*tot*(1.-occ)*seen*vec3(.80,.88,1.)*.24;}
+ /* one soft slow glint at each contact */
+ for(int k=0;k<2;k++){float f=k==0?ecA.z:ecA.w;if(f>.002){vec2 v=q-vec2(k==0?1.01:-1.01,0.);float dd=dot(v,v);c+=f*seen*(exp(-dd*24.)*.9+.18/(1.+dd*20.))*vec3(1.,.95,.86);}}
+ if(ecR.z>.5){c+=vec3(1.,0.,0.)*(1.-smoothstep(0.,.03,abs(d-1.)));c+=vec3(0.,1.,0.)*(1.-smoothstep(0.,.03,abs(length(vec2(s.x/ecK.z,s.y/ecK.w))-1.)));c+=vec3(0.,.6,1.)*(1.-smoothstep(0.,.06,min(abs(s.x),abs(s.y))))*(1.-smoothstep(.3,.4,length(s)));}
  return c;}
 // a broken mirror: four straight breaks make up to eleven flat shards, each a hair out of true, so the far copies come apart first and the middle stays whole
 vec3 shard(vec2 q,float s){float id=0.,e=9.;for(int j=0;j<6;j++){float f=float(j);if(f>=tcuts)break;float an=6.2832*h1(s+f*1.7);vec2 n=vec2(cos(an),sin(an));float d=dot(q,n)-(h1(s+f*2.9+5.)-.5)*1.5;float in_=clamp(tcuts-f,0.,1.);id+=d>0.?exp2(f)*in_:0.;e=min(e,abs(d)+(1.-in_)*.5);}return vec3(h1(id*3.17+s)-.5,h1(id*5.71+s+2.)-.5,e);}
@@ -1419,7 +1478,7 @@ void main(){vec2 d=uv-.5; vec2 off=d*dot(d,d)*ca*0.09;
  vec3 g=vec3(texture(glow,uv+off).r,texture(glow,uv).g,texture(glow,uv-off).b);
  {vec3 gg=g*bloom*0.8; gg=gg/(1.+gg);  c=1.-(1.-c)*(1.-gg*.8);}
  vec2 sz=vec2(textureSize(tex,0)),asp=sz/min(sz.x,sz.y),p=(uv-.5)*asp;
- if(tw>1.5){vec2 q=1./sz;vec3 a=texture(tex,uv+vec2(q.x,0.)).rgb,b=texture(tex,uv-vec2(q.x,0.)).rgb,e=texture(tex,uv+vec2(0.,q.y)).rgb,f=texture(tex,uv-vec2(0.,q.y)).rgb,m=texture(tex,uv).rgb;c+=clamp((m*4.-a-b-e-f)*.22,-.10,.10);c=max(c,0.);}   /* the last thing a lens does: a little bite on the edges */ float ks=cos(kspin),kn=sin(kspin);vec2 at=mat2(ks,-kn,kn,ks)*p;
+ if(tw>1.5){vec2 q=1./sz;vec3 a=texture(tex,uv+vec2(q.x,0.)).rgb,b=texture(tex,uv-vec2(q.x,0.)).rgb,e=texture(tex,uv+vec2(0.,q.y)).rgb,f=texture(tex,uv-vec2(0.,q.y)).rgb,m=texture(tex,uv).rgb;c+=clamp((m*4.-a-b-e-f)*.22,-.10,.10);c=max(c,0.);}   /* the last thing a lens does: a little bite on the edges */ float ks=cos(kspin),kn=sin(kspin);vec2 at=mat2(ks,-kn,kn,ks)*p;if(tw>=1.5)c=iceSeam(c,p);
  if(tw<1.5&&tplain>.5){ /* three bare beats in the middle of the drums: no mirrors, no light but the moon's. A pan. An eye. A clown's nose */
   vec2 r=(p-tmid)*tkp,u=.5+(r+tmid)/asp;c=texture(tex,u).rgb;vec3 gg=texture(glow,u).rgb*bloom*.8;gg=gg/(1.+gg);c=1.-(1.-c)*(1.-gg*.8);
   if(tnose>.5){float Rn=tpot/tkp*1.14;vec2 q=(p-tmid)/Rn;float qq=dot(q,q),aa=fwidth(qq)*1.2;
@@ -1431,7 +1490,7 @@ void main(){vec2 d=uv-.5; vec2 off=d*dot(d,d)*ca*0.09;
     c*=1.-.5*(1.-smoothstep(1.,1.5,length(q-vec2(.1,-.16))));c=mix(c,k,nb.a);}}}
  if(tw<1.5&&tplain>.5)for(int i=0;i<2;i++){ /* the owl of iron: inside each of its eyes, where the iron leaves a gap, the mirrors go on turning */
   if(towl[i].z<.001)continue;vec2 pd=tmid+(towl[i].xy-tmid)/tkp;float rd=towl[i].z/tkp,dd=length(p-pd)/rd;if(dd<1.){vec3 kk=tunnel((p-pd)/rd*.40,sz);float l=max(c.r,max(c.g,c.b));c=mix(c,kk*1.15,(1.-smoothstep(.80,.98,dd))*(1.-smoothstep(.07,.30,l))*.92);}}
- else if(tw<1.5){c=tunnel(p-tmid,sz);
+ else if(tw<1.5){c=tunnel(p-tmid,sz);c=iceSeam(c,p);
   // and the crown itself, untouched by any mirror, hanging in the mouth of the tube while the walls repeat it
   if(tcrown>.002){vec2 r=(p-tmid)*tk,u=.5+(r+tmid)/asp;float R=min(max(tpot,.02),.30),e=length(vec2(r.x,r.y*(r.y>0.?.8:1.25)))/R;vec3 dc=textureLod(tex,u,max(0.,log2(tk)-.35)).rgb,gg=texture(glow,u).rgb*bloom*.7;gg=gg/(1.+gg);dc=1.-(1.-dc)*(1.-gg*.7);
    float m=(1.-smoothstep(1.15,2.2,e))*smoothstep(.5,.30,abs(u.x-.5))*smoothstep(.5,.38,abs(u.y-.5)),l=max(dc.r,max(dc.g,dc.b)),al=m*smoothstep(.10,.32,l)*tcrown;c*=1.-tcrown*.55*(1.-smoothstep(.35,2.3,e));if(tdust>.01)for(float fn=5.;fn>.5;fn-=1.){vec4 dd=dustAt(p,asp,fn);c=c*(1.-dd.a)+dd.rgb*dd.a;}
@@ -1442,7 +1501,7 @@ void main(){vec2 d=uv-.5; vec2 off=d*dot(d,d)*ca*0.09;
   vec2 q=uv-src; float fan=0.6+0.4*sin(atan(q.y,q.x)*14.+time*1.7)*sin(atan(q.y,q.x)*5.-time);
   c+=acc*rays*0.06*fan*vec3(1.,0.9,0.78);}
  c=kodak(c,uv,p,asp);
- c=eclipse(c,p);
+ c=eclipse(c,p,uv);
  c=mix(c,.72+.28*(1.-exp(-(c-.72)/.28)),step(.72,c));   // a shoulder: the brightest things approach white and do not slam into it
  c*=1.-vig*smoothstep(0.2,0.75,length(d)); c*=fade;
  // film: grain with a size, a new frame of it 24 times a second, heaviest in the greys, a little of it in colour
@@ -1532,23 +1591,33 @@ async function mount(cv,opts={}){
   const gm=tier?0:Math.max(tri3,pk)*on;u4('kGem',1.5-.85*gm,.07*gm,0,x*.05);
   // the lens: how far bright points open, how much softer each further copy is, and how much each copy keeps its own light from the one lamp
   u4('kLens',tier?0:.7+.6*mac,.10+.22*mac,.55*mac,.45*on)};
- // ---- the eclipse at "sun and moon". Contacts: the dark body first touches at ECL[0], covers the last light on the word "sun" (ECL[1]),
- // lets it go two bars later (ECL[2]) and is clear by ECL[3]. It slows as it covers: licence, not orbit.
- const ECL=[69.8,75.12,80.97,86.6],ECR=0.088;let eclF=0.46;
- const eclSquint=x=>{if(flight!=='score'||S.eclipse===0)return 0;const f=t0=>Math.exp(-Math.max(0,x-t0)/0.5)*(x>t0-0.05?1:0);return 0.8*Math.max(f(ECL[1]),f(ECL[2]))};window.__ecl=eclSquint;
- const ecl=Q=>{const x=sT;if(flight!=='score'||S.eclipse===0||x<ECL[0]-1.5||x>ECL[3]+1.5){gl.uniform4f(Q.u('ecK'),9,0,0,0);return}
-  const m=moonAt,ml=Math.hypot(m[0],m[1])||1,F=eclF,th=Math.min(3.0,ml/F),st=Math.max(0.2,Math.sin(th)),A=ECR*F,B=ECR*F;
-  const sm=u=>{u=clamp(u);return u*u*(3-2*u)},c2=0.10,far=2.25;
-  let off;if(x<ECL[1])off=-far+(far-c2)*(1-Math.pow(1-clamp((x-ECL[0])/(ECL[1]-ECL[0])),1.8));else if(x<ECL[2])off=-c2+2*c2*((x-ECL[1])/(ECL[2]-ECL[1]));else off=c2+(far-c2)*Math.pow(clamp((x-ECL[2])/(ECL[3]-ECL[2])),1.8);
-  const tot=sm((x-ECL[1]+0.35)/0.6)*(1-sm((x-ECL[2]-0.25)/0.6)),cov=0.7*sm((far-Math.abs(off))/(far-c2))+0.3*sm((x-ECL[1]+0.5)/0.5)*(1-sm((x-ECL[2])/0.5));
-  const bands=Math.max(sm((x-ECL[1]+4.2)/3.2)*(1-sm((x-ECL[1]+0.1)/0.5)),sm((x-ECL[2]-0.1)/0.6)*(1-sm((x-ECL[2]-1.2)/3.2)));
-  const d2=x>ECL[1]-0.04?Math.exp(-(x-ECL[1])/0.42):0,d3=x>ECL[2]-0.04?Math.exp(-(x-ECL[2])/0.42):0;
-  const b2=sm((x-ECL[1]+0.9)/0.3)*(1-sm((x-ECL[1]+0.45)/0.5)),b3=sm((x-ECL[2]-0.05)/0.4)*(1-sm((x-ECL[2]-0.5)/0.5));
-  gl.uniform2f(Q.u('ecM'),m[0]+look.az*.8,-m[1]-look.el*.8);gl.uniform4f(Q.u('ecK'),off,A,B,bands);
-  gl.uniform4f(Q.u('ecD'),S.eclipse===2?-1:d2,d3,tot,cov);gl.uniform4f(Q.u('ecA'),-m[1]/ml,-m[0]/ml,x,b2>0.002?b2:(b3>0.002?-b3:0))};
+ // ---- the eclipse at "sun and moon". The pot's base first shows on the moon at about ECL[0], covers it on the word "sun" (ECL[1]),
+ // lets it go two bars later (ECL[2]) and has faded, clear of the moon, by ECL[3]. It slows as it covers: licence, not orbit.
+ const ECL=[69.8,75.12,80.97,92.6],ECRHO=0.132,ECB={n:-1,T:null,F:null,S:448,k:0.40,side:1,fr:0,lz:[2.35,1.07],fi:2.2,fo:3.6,ms:0,lms:0,ob:null,loop:14,eh:2.6,ea:1.5,live:1,gain:1};let eclSky=null;
+ const ECF=Uint8Array.from(atob('8/P0/+Dg4//S0tX/yMjL/8HAw/+8u77/ubi6/7e2t/+2tLX/trSz/7Wzs/+2s7L/trOy/7azsv+2tLH/t7Sy/7e0sv+3tbL/uLWy/7i1sv+4tbL/ubay/7m2s/+5trP/ubaz/7m2s/+6trP/urez/7q3s/+6t7P/urez/7q3s//19PX/4+Pk/9bV1v/Mysz/xMLD/7+8vf+7uLj/uLW0/7aysf+0sa//tLCt/7OvrP+zrqv/s66q/7Kuqv+zrqr/s66p/7Ouqf+zrqn/s66p/7Ouqf+zrqn/s66p/7Suqf+0rqn/tK6p/7Suqf+0rqn/tK6p/7Suqf+0rqn/tK6p//b19f/m5OT/2dfX/8/My//Gw8L/wLy7/7u3tf+4s7H/ta+t/7Otqv+xq6f/sKml/6+opP+up6P/rqeh/62mof+tpqD/raWf/62ln/+tpZ//raWe/62lnv+tpJ7/raSe/62knv+spJ3/rKSd/6yknf+spJ3/rKSd/6yknf+spJ3/9/b1/+jl5P/b2Nb/0czK/8jDwf/Bu7n/vLWy/7ewrP+zrKj/sKik/66lof+so57/qqGc/6mgmv+onpn/p52X/6aclv+mm5X/pZuV/6WalP+kmpP/pJmT/6SZkv+kmZL/o5iS/6OYkv+jmJH/o5iR/6OXkf+jl5H/o5eR/6OXkf/39vX/6ebk/93Y1f/SzMn/ycK+/8K6tv+7sq7/tqyo/7Gno/+to57/qp+b/6ecmP+kmZX/opeS/6GVkP+fk4//npGN/52QjP+cj4v/m46K/5qNif+ZjIj/mYyI/5iLh/+Yiof/mIqG/5eKhv+XiYb/l4mF/5aJhf+WiYX/loiF//f29f/q5eP/3tfT/9PLx//JwLz/wbez/7qvq/+zqKT/rqKe/6mcmf+kmJX/oJSS/52Qj/+ajYz/l4qK/5WIiP+Thob/kYSE/5CCg/+OgYL/jX+B/4x+gP+LfX//inx+/4l8fv+Je33/iHp9/4h6ff+HeXz/h3l8/4Z5fP+GeHz/+Pb0/+rl4v/e1tL/0snF/8i+uf+/tLD/t6uo/6+jof+pnJv/o5aW/52Rkf+YjI3/lIeK/5CDh/+MgIX/iX2D/4Z6gf+EeH//gXV+/390fP99cnv/fHB6/3pvev95bnn/d214/3ZseP92a3f/dWp3/3Rqd/9zaXb/c2l2/3Jpdv/49fT/6uTg/93V0P/Rx8P/xru3/7yxrv+zp6X/qp+e/6KXmP+bkJP/lIqP/46Ei/+Jf4j/hHuF/393g/97c4D/d3B//3Ntff9wa3z/bWh6/2pmef9oZHj/ZmN4/2Rhd/9iYHb/YF92/19edv9eXXX/XV11/1xcdf9bXHT/W1t0//f18//p49//29PP/8/Fwf/Dubb/uK6s/62kpP+km53/m5OX/5KMkv+LhY7/g3+K/3x6h/92dYX/cHGC/2ttgP9maX//YWZ9/1xkfP9YYXv/VV96/1Fdef9OW3n/TFp4/0lYeP9HV3f/RVZ3/0NWd/9CVXb/QFV2/z9Udv8+VHb/9/Xz/+ji3v/a0s3/zMTA/7+3tP+zrKv/qKKj/52ZnP+TkZf/iomS/4GDjv95fYv/cXiI/2lzhv9iboT/W2uC/1Vngf9PZID/SWF//0Rffv8/XX3/Olt8/zZafP8yWHv/Lld7/ytWe/8oVXr/JVV6/yJUev8gVHr/HlR6/x1Uev/39PL/5+Hd/9jRzP/Kw77/vbaz/7Crqv+koaL/mZic/46Ql/+EiZP/eoOQ/3F9jf9oeIr/YHSI/1hwh/9QbIX/SWmE/0Jng/87ZIL/NWKB/y9hgf8oX4D/Il6A/xxdgP8VXH//Dlt//wBbf/8AWn//AFp//wBaf/8AWn//AFp///f08v/n4dz/2NDL/8nCvf+7tbL/r6qp/6Khov+XmZz/jJGY/4KLlP94hZH/boCP/2Z8jP9deIv/VXSJ/05xiP9Gb4f/QG2H/zlrhv8zaYX/LWiF/ydnhf8hZoT/HGWE/xZkhP8RZIT/C2SE/wRkhP8AY4T/AGSE/wBkhP8AZIT/9/Tx/+fg2//Yz8r/ysG8/7y1sf+vqqn/o6Gi/5ianf+Ok5n/hI2V/3qIk/9yhJH/aoCP/2J9jf9be4z/VHiL/052i/9IdIr/Q3OK/z9yif86cYn/N3CJ/zNvif8xb4n/L2+I/y1uiP8sboj/K26I/ytuiP8rb4n/LG+J/y1vif/38/H/6N/a/9nOyP/LwLv/vrSx/7Kqqf+moqL/nJud/5KVmv+JkJf/gYyU/3mJkv9yhpH/bIOQ/2aBj/9gf47/XH6O/1d9jf9UfI3/UXuN/056jf9Meoz/SnmM/0h5jP9HeYz/R3mM/0d5jP9HeYz/R3mN/0d6jf9Ieo3/SXqN//fy8f/o3dn/2szI/8y+uv/As7D/taqo/6qjov+hnZ7/mJia/5CTmP+JkJb/go2U/3yLk/93iZL/c4eR/2+Gkf9rhZD/aISQ/2WEkP9jg5D/YoOQ/2CDkP9fg5D/XoKQ/16DkP9eg5D/XoOQ/16DkP9fg5D/X4OQ/2CEkP9hhJD/9/Lw/+jc2f/aysf/zb26/8KysP+3qqn/rqOj/6Wen/+empv/l5aZ/5GUl/+MkZb/h5CV/4OOlP9/jZP/fIyT/3qMk/94i5L/douS/3WLkv9zi5L/c4uS/3KLkv9yi5L/couS/3KLkv9yi5L/c4yS/3OMk/90jJP/dIyT/3WNk//38fD/6NrZ/9rIx//Ou7r/w7Gw/7mpqf+xo6P/qZ+f/6ObnP+dmZr/mJeY/5SVl/+RlJb/jZOV/4uSlf+JkpT/h5KU/4aRlP+FkZT/hJGU/4ORlP+DkZT/g5KU/4OSlP+DkpT/g5KU/4OSlP+Ek5T/hJOV/4WTlf+GlJX/hpSV//bw8P/n2Nn/2cbH/825uv/DsLD/uqmp/7KjpP+soKD/p52d/6Kbm/+fmZn/m5iY/5mYl/+Xl5b/lZeW/5SXlv+Tl5X/kpeV/5GXlf+Rl5X/kJeV/5CXlf+Ql5X/kZiV/5GYlf+RmJX/kpiW/5KZlv+TmZb/k5mW/5Salv+Umpb/9u/w/+XW2f/XxMf/y7i7/8Kvsf+6qKr/s6Sl/66gof+qnp7/p52b/6Scmv+im5n/oJuY/5+al/+empf/nZqW/5yblv+cm5b/nJuW/5yblv+cnJb/nJyW/5yclv+cnJb/nZ2W/52dlv+enZb/np2W/5+elv+fnpb/oJ6W/6Cfl//07vH/4tXZ/9TDyP/Itrv/wK6y/7moq/+0pKX/r6Gh/6yfnv+qnpz/qJ6a/6edmf+mnZj/pZ2X/6Wdl/+lnpf/pJ6W/6Selv+lnpb/pZ+W/6Wflv+ln5b/pqCW/6aglv+moJb/p6GW/6ehlv+ooZb/qKGW/6milv+popb/qqKW//Pu8f/f09r/0MHJ/8W1vP+9rbL/t6ir/7Okpv+woqL/rqCe/62fnP+sn5r/q5+Z/6ufmP+rn5f/q6CX/6uglv+roJb/rKGW/6yhlv+soZb/raKW/62ilv+uopb/rqOW/6+jlv+vo5b/sKOW/7Cklv+wpJb/saSW/7Gklv+ypZb/8e3x/9vS2//Lwcr/wbW9/7qts/+1qKz/sqSm/7Ciov+voZ//r6Cc/6+gmv+voJn/r6CY/6+hl/+woZb/sKKW/7Gilv+xopX/sqOV/7Ojlf+zo5X/tKSV/7Sklf+1pJX/taWV/7allf+2pZX/t6WV/7emlf+3ppX/uKaV/7imlf/u7fL/1tLb/8fAy/+9tb7/t620/7OorP+xpab/saOi/7Cin/+xoZz/saGa/7Khmf+zoZf/s6KW/7Silv+1opX/tqOV/7ajlP+3pJT/uKSU/7iklP+5pZT/uaWU/7qlk/+7pZP/u6aT/7umk/+8ppP/vKaT/72mk/+9p5P/vaeT/+zt8v/S09z/wsHL/7m1vv+0rbT/sait/7Clp/+wo6L/saKf/7KinP+zoZr/tKKY/7Wil/+2opb/t6KV/7ijlP+5o5T/uqOT/7ukk/+8pJP/vKSS/72lkv++pZL/vqWS/7+lkv+/ppL/wKaS/8Cmkv/AppL/waaR/8Gmkf/BppH/6u3y/83T3f+9wsz/tba//7Gutf+vqa3/sKan/7Ckov+yo57/s6Kb/7Wimf+2oZf/uKKW/7milf+6opT/u6KT/7yjkv+9o5L/vqOS/7+jkf/ApJH/wKSR/8Gkkf/CpJD/wqSQ/8KlkP/DpZD/w6WQ/8SlkP/EpZD/xKWQ/8Slj//o7vL/ytXd/7rDzP+yt7//r6+1/66qrf+vpqf/sKSi/7Kjnv+0opv/tqGY/7ihlv+5oZX/u6GU/7yhk/+9oZL/v6KR/8Cikf/AopD/waKQ/8Kij//Doo//w6OP/8Sjj//Eo4//xaOO/8Wjjv/Fo47/xqOO/8ajjv/Go47/xqOO/+fv8v/I1t3/t8XM/7C5v/+tsbX/raut/6+npv+wpKH/s6Kd/7Whmv+3oJj/uaCW/7qglP+8oJP/vaCS/7+gkf/AoJD/waCP/8Kgj//DoI7/xKCO/8Sgjv/FoI3/xaCN/8agjf/GoI3/xqCN/8egjP/HoIz/x6CM/8egjP/HoIz/5vDy/8fY3f+3x83/sLu//62ytf+trK3/r6em/7Gkof+zop3/taCa/7efl/+5n5X/u56T/72ekv++npH/v56Q/8Gej//CnY7/w52O/8Odjf/EnY3/xZ2M/8WdjP/GnYz/xp2M/8edi//HnYv/x52L/8edi//HnIv/x5yL/8iciv/n8fL/yNrd/7jJzP+wvL//rrO1/66srP+vqKb/saSh/7OhnP+1n5n/t56W/7mdlP+7nJL/vZyR/76bkP+/m4//wZuO/8Kajf/Cmo3/w5qM/8SajP/Emov/xZqL/8WZi//GmYv/xpmK/8aZiv/GmYr/xpiK/8eYiv/HmIr/x5iJ/+jx8v/K293/usrM/7K+v/+vtLX/r62s/7Copv+xpKD/s6Cc/7Wemf+3nJb/uZuU/7uakv+8mZD/vZiP/7+Yjv/Al43/wZeN/8GXjP/Clov/w5aL/8OWi//ElYr/xJWK/8SViv/ElYr/xZSK/8WUif/FlIn/xZOJ/8WTif/Ek4n/6vLy/83c3f+9zMz/tb+//7K1tP+wraz/sael/7KjoP+zn5z/tZ2Y/7aalv+4mZP/uZeR/7uWkP+8lY//vZSO/76Ujf+/k4z/v5OM/8CSi//Akov/wZGK/8GRiv/BkIr/wpCK/8KQif/Cj4n/wo+J/8KOif/Bjon/wY6J/8GNif/s8vL/0d3d/8LNzP+5wL7/tLW0/7KtrP+yp6X/sqKg/7Oem/+0m5j/tZiV/7eWk/+4lJH/uZOQ/7qSj/+6kY7/u5CN/7yPjP+8joz/vY6L/72Ni/+9jYr/voyK/76Miv++i4r/vouK/76Kiv+9ion/vYmJ/72Jif+8iIn/vIiJ/+7z8v/V3tz/xs3L/73Avv+3trT/tK2r/7Ompf+yoaD/s52b/7OZmP+0lpX/tJST/7WSkf+2kJD/to6P/7eNjv+4jI3/uIuM/7iKjP+4iYz/uYmL/7mIi/+5h4v/uYeK/7iGiv+4hYr/uIWK/7iEiv+3hIr/t4OK/7aDiv+2gor/8PPy/9ne3P/Kzsv/wMC+/7q2s/+2rav/tKal/7Kgn/+ym5v/sZeY/7GUlf+ykZP/so+S/7KNkP+yi4//s4qO/7OIjv+zh43/s4aN/7OFjP+zhIz/s4OM/7KDi/+ygov/soGL/7GBi/+xgIv/sICL/7B/i/+vfov/rn6L/659i//y8/L/3d7c/87Oy//EwL3/vbWz/7isq/+0paT/sp+f/7Cam/+vlZj/r5KW/66PlP+ujJL/roqR/62IkP+tho//rYWO/62Djv+sgo3/rIGN/6yAjf+rf4z/q3+M/6p+jP+qfYz/qX2M/6h8jP+ne4z/p3uM/6Z6jP+leoz/pHmM//Pz8v/g3tv/0c7K/8fAvf+/tbP/uayr/7SkpP+xnaD/r5ic/62Umf+rkJb/qo2U/6mKk/+oh5H/p4WQ/6eDkP+mgo//pYCP/6V/jv+kfo7/o32O/6J8jv+ie43/oXuN/6B6jf+feY3/nnmN/514jf+ceI3/m3eN/5p3jf+Yd43/9PPx/+Le2//Uzcr/ycC9/8C0s/+6q6v/tKOl/7CcoP+sl5z/qZKZ/6eOl/+li5X/o4iT/6KFkv+gg5H/n4GQ/56AkP+dfo//nH2P/5p8j/+Ze4//mHqP/5d5jv+WeI7/lXiO/5N3jv+Sd47/kXaO/5B2jv+Odo//jXWP/4t1j//18/H/5N7b/9bNyv/Lv73/wrSz/7qqq/+zoqX/rpug/6mWnP+mkZn/oo2X/5+Klf+dh5T/m4ST/5iCkv+XgJH/lX6R/5N9kP+RfJD/kHuQ/456kP+NeZD/i3iP/4p4j/+Id4//h3eP/4V2j/+Edo//gnaQ/4B2kP9/dZD/fXWQ//bz8f/m3dv/2MzK/8y+vf/Cs7P/uamr/7Khpf+sm6D/ppWc/6GQmv+djJf/mYmW/5aGlP+ThJP/kIKT/42Akv+LfpL/iX2R/4d8kf+Ee5H/gnqR/4B5kP9/eZD/fXiQ/3t4kP95d5D/d3eQ/3V3kP9zd5D/cneR/3B3kf9ud5H/9/Lx/+fd2//ZzMr/zb69/8Kys/+5qav/sKGl/6maoP+jlZ3/nZCa/5iMmP+TiZb/j4aV/4uElP+HgpP/hICT/4F/kv9+fpL/e32S/3l8kf92e5H/dHuR/3F6kf9vepH/bXqR/2t5kf9peZH/ZnmR/2R5kf9ieZH/YHqR/196kf/38vH/593b/9nLyv/Nvb3/wrKz/7eoq/+uoaX/ppqh/5+Vnf+YkJr/ko2Y/42Kl/+Hh5X/g4WU/36DlP96gpP/d4CT/3N/kv9wf5L/bX6S/2p9kv9nfZL/ZH2S/2J8kv9ffJL/XXyS/1p8kv9YfJL/Vn2S/1R9kv9SfZL/UH6S//fy8f/o3Nv/2cvK/8y9vf/BsbP/tqir/6yhpf+jmqH/m5Wd/5SRm/+Njpj/h4uX/4GJlv97h5X/doWU/3KEk/9tg5P/aYKT/2aBkv9igZL/X4CS/1uAkv9YgJL/VoCS/1OAkv9RgJL/ToCS/0yAkv9KgZL/SIGS/0aBkv9FgpL/9/Lx/+jb2//Zysr/zLy9/8Cxs/+0qKv/qqGl/6Cbof+Ylp3/kJKb/4iPmf+BjJf/e4qW/3WJlf9wh5T/aoaU/2aFk/9hhZP/XYST/1mEkv9WhJL/UoSS/0+Dkv9NhJL/SoSS/0iEkv9GhJL/RISS/0KFkv9BhZL/QIaS/z+Gkv/38fH/59vb/9nJyv/Lu73/vrCz/7Ooq/+ooaX/npuh/5WXnf+Mk5v/hZGZ/32Ol/93jJb/cYuV/2uKlP9liZT/YYiT/1yIk/9Yh5L/VIeS/1GHkv9Nh5L/S4eS/0iHkv9GiJL/RIiS/0OIkv9CiZL/QYmS/0CJkv9AipL/QIqS//fx8f/n2tv/2MnK/8q7vf+9sLP/sair/6ahpv+cnKH/k5ie/4qVm/+Dkpn/e5CX/3SPlv9ujZX/aYyU/2OMk/9fi5P/WouT/1aLkv9Ti5L/UIuS/02Lkv9Li5L/SYuR/0iLkf9HjJH/RoyR/0aMkf9GjZH/Ro2R/0eOkf9IjpH/9vHx/+ba2//XyMr/ybq9/7yws/+wqKv/paKm/5udof+SmZ3/ipab/4KUmf97kpf/dJGW/2+Qlf9pj5T/ZI6T/2COk/9cjpL/WY6S/1aOkv9UjpL/Uo6R/1COkf9PjpH/T4+R/0+Pkf9Pj5H/T5CR/1CQkf9RkJH/UpGR/1ORkP/28PH/5dnb/9bHyv/Iur3/u7Cz/7CorP+loqb/m52h/5Kanf+Kl5v/g5WY/3yUl/93k5X/cZKU/2yRlP9okZP/ZZGS/2KQkv9fkJL/XZCR/1uRkf9akZH/WpGR/1mRkf9ZkZD/WZKQ/1qSkP9bkpD/XJOQ/12TkP9fk5D/YZSQ//bw8v/l2dv/1cfK/8e6vf+7sLP/r6is/6Wipv+cnqH/lJud/4yYm/+Gl5j/gJWX/3qUlf92lJT/cpOT/2+Tk/9sk5L/aZOR/2iTkf9mk5H/ZZOR/2WTkP9lk5D/ZZOQ/2WUkP9mlJD/Z5SQ/2iVj/9plY//a5WP/22Vj/9ulo//'),ch=>ch.charCodeAt(0));
+ window.__ecl=()=>0;
+ const ecl=Q=>{const x=sT;if(flight!=='score'||S.eclipse===0||!eclSky||!ECB.T||x<ECL[0]-2.4||x>ECL[3]+3.6){gl.uniform4f(Q.u('ecK'),9,0,1,1);return}
+  const q5=u=>{u=clamp(u);return u*u*u*(u*(u*6-15)+10)},q3=u=>{u=clamp(u);return u*u*(3-2*u)};
+  /* where the moon is, by the sky's own projection (look and aim are already inside skyAz and skyEl), and the lens's 2x2 there */
+  const sAz=eclSky[0],sEl=eclSky[1],F=eclSky[2],cr=Math.cos(eclSky[3]),sr=Math.sin(eclSky[3]),mAz=eclSky[4],mEl=eclSky[5],ce=Math.cos(sEl),se=Math.sin(sEl);
+  const pj=(az,el)=>{const da=az-sAz,xw=Math.cos(el)*Math.sin(da),yw=Math.sin(el),zw=Math.cos(el)*Math.cos(da),yv=yw*ce-zw*se,zv=zw*ce+yw*se,th=Math.acos(clamp(zv,-1,1)),l=Math.hypot(xw,yv)||1,X=F*th*xw/l,Y=-F*th*yv/l;return[X*cr+Y*sr,X*sr-Y*cr,th]};
+  const P0=pj(mAz,mEl),h=0.006,Pe=pj(mAz+h/Math.cos(mEl),mEl),Pn=pj(mAz,mEl+h),Je=[(Pe[0]-P0[0])/h,(Pe[1]-P0[1])/h],Jn=[(Pn[0]-P0[0])/h,(Pn[1]-P0[1])/h];
+  let det=Je[0]*Jn[1]-Je[1]*Jn[0];if(Math.abs(det)<1e-6)det=1e-6;const k=1/(det*ECRHO),tr=Je[0]*Je[0]+Je[1]*Je[1]+Jn[0]*Jn[0]+Jn[1]*Jn[1],di=Math.sqrt(Math.max(0,tr*tr-4*det*det)),str=Math.sqrt((tr+di)/Math.max(1e-9,tr-di));
+  /* out of frame, at its edge, or stretched past a disc: the body and its ring fade; the dimmed world stays */
+  const W=gl.drawingBufferWidth,H=gl.drawingBufferHeight,U=Math.min(W,H),edge=Math.min(0.5*W/U-Math.abs(P0[0]),0.5*H/U-Math.abs(P0[1]));
+  const seen=q5((edge+0.02)/0.12)*(1-q5((str-2.1)/1.5))*(1-q5((P0[2]-1.75)/0.55));
+  const c2=0.10,fi=ECB.fi,fo=ECB.fo,u1=(x-ECL[0])/(ECL[1]-ECL[0]),u3=Math.max(0,(x-ECL[2])/(ECL[3]-ECL[2]));
+  let off;if(x<ECL[1])off=-fi+(fi-c2)*(u1<0?2.2*u1:1-Math.pow(1-u1,2.2));else if(x<ECL[2])off=-c2+2*c2*q3((x-ECL[1])/(ECL[2]-ECL[1]));else off=c2+(fo-c2)*Math.pow(u3,1.6);
+  const ao=Math.abs(off),pres=q5((x-ECL[0])/2.4)*(1-q5((off-2.5)/1.0)),blur=0.12+0.88*q5((ao-0.6)/1.9);
+  const tot=q5((x-ECL[1]+1.0)/1.3)*(1-q5((x-ECL[2]+0.3)/2.8)),cov=0.72*q5((2.3-ao)/2.1)+0.28*tot;
+  const filt=q5((x-ECL[0]+2.2)/5.2)*(1-q5((x-88.5)/7.5)),pen=q5((x-ECL[0]+1.2)/2.6)*(1-q5((off-1.9)/1.3));
+  const g2=0.24*q5((x-ECL[1]+1.9)/1.6)*(1-q5((x-ECL[1]+0.2)/1.7)),g3=0.20*q5((x-ECL[2]+0.5)/1.5)*(1-q5((x-ECL[2]-0.9)/2.4));
+  gl.uniform2f(Q.u('ecM'),P0[0],P0[1]);gl.uniform4f(Q.u('ecJ'),Jn[1]*k,-Jn[0]*k,-Je[1]*k,Je[0]*k);gl.uniform4f(Q.u('ecK'),off,1,ECB.lz[0],ECB.lz[1]);
+  gl.uniform4f(Q.u('ecD'),filt,seen,tot,cov);gl.uniform4f(Q.u('ecA'),pres,blur,g2,g3);gl.uniform4f(Q.u('ecR'),0.018*(x-ECL[1]),ECB.k,S.eclipse===2?1:0,pen);gl.uniform3f(Q.u('ecP'),potAt[0],potAt[1],potAt[2]);
+  gl.uniform1i(Q.u('ecB'),30);gl.uniform1i(Q.u('ecF'),31);ECB.dbg={P0,str,edge,seen,off,pres,tot}};
  const mirArr=new Float32Array(9);
  const mirrors=(Q,mid)=>{const on=flight==='score',G=on?tube(sT):null;gl.uniform1i(Q.u('feath'),5);{const[a,b,k]=birdNow(sT);gl.uniform3f(Q.u('bird'),a,b,on?k:0)}gl.uniform1fv(Q.u('mat_[0]'),on?matterNow(sT):NONE);if(G)gl.uniform1f(Q.u('kspin'),0);if(G&&mats[4]>0){mats[4]*=0.6;gl.uniform1fv(Q.u('mat_[0]'),mats)}
-  gl.uniform1f(Q.u('tw'),G?G.w:9);if(!G)return;{const b=bareNow(sT);gl.uniform1f(Q.u('tplain'),b?1:0);gl.uniform1f(Q.u('tnose'),0);{const e=b===2&&typeof owlEyes==='function'?owlEyes(sT,gl.drawingBufferWidth,gl.drawingBufferHeight):null,a=new Float32Array(6);if(e)e.slice(0,2).forEach((d,i)=>a.set(d,i*3));gl.uniform3fv(Q.u('towl[0]'),a)}gl.uniform1f(Q.u('tdust'),G.dust);gl.uniform1f(Q.u('tkp'),Math.max(0.6,mid[2]/0.235));gl.uniform1f(Q.u('tsong'),sT)}mirArr.set(G.mir);gl.uniform3fv(Q.u('mir[0]'),mirArr);gl.uniform1i(Q.u('tn'),tier?Math.min(12,G.n):G.n);gl.uniform1f(Q.u('tmag'),G.mag);gl.uniform1f(Q.u('tmut'),G.mut);gl.uniform1f(Q.u('tcr'),G.crack);gl.uniform1f(Q.u('tseed'),G.seed);gl.uniform1f(Q.u('tpulse'),G.pulse);gl.uniform1f(Q.u('tlit'),G.lit);gl.uniform1f(Q.u('tcuts'),0.6+5.4*G.trip);gl.uniform1f(Q.u('tk'),1+(Math.max(0.75,mid[2]/(0.185+(Math.max(mid[2],0.185)-0.185)*G.rise))-1)*G.crown);gl.uniform1f(Q.u('tcrown'),G.crown);gl.uniform1f(Q.u('tpot'),mid[2]);
+  iceSeamU(Q,mid,G);gl.uniform1f(Q.u('tw'),G?G.w:9);if(!G)return;{const b=bareNow(sT);gl.uniform1f(Q.u('tplain'),b?1:0);gl.uniform1f(Q.u('tnose'),0);{const e=b===2&&typeof owlEyes==='function'?owlEyes(sT,gl.drawingBufferWidth,gl.drawingBufferHeight):null,a=new Float32Array(6);if(e)e.slice(0,2).forEach((d,i)=>a.set(d,i*3));gl.uniform3fv(Q.u('towl[0]'),a)}gl.uniform1f(Q.u('tdust'),G.dust);gl.uniform1f(Q.u('tkp'),Math.max(0.6,mid[2]/0.235));gl.uniform1f(Q.u('tsong'),sT)}mirArr.set(G.mir);gl.uniform3fv(Q.u('mir[0]'),mirArr);gl.uniform1i(Q.u('tn'),tier?Math.min(12,G.n):G.n);gl.uniform1f(Q.u('tmag'),G.mag);gl.uniform1f(Q.u('tmut'),G.mut);gl.uniform1f(Q.u('tcr'),G.crack);gl.uniform1f(Q.u('tseed'),G.seed);gl.uniform1f(Q.u('tpulse'),G.pulse);gl.uniform1f(Q.u('tlit'),G.lit);gl.uniform1f(Q.u('tcuts'),0.6+5.4*G.trip);gl.uniform1f(Q.u('tk'),1+(Math.max(0.75,mid[2]/(0.185+(Math.max(mid[2],0.185)-0.185)*G.rise))-1)*G.crown);gl.uniform1f(Q.u('tcrown'),G.crown);gl.uniform1f(Q.u('tpot'),mid[2]);
   gl.uniform2f(Q.u('tmid'),mid[0],mid[1]);gl.uniform2f(Q.u('teye'),G.eye[0],G.eye[1]);gl.uniform2f(Q.u('tmoon'),moonAt[0]+look.az*.8,-moonAt[1]-look.el*.8);kal(Q,G,sT)};
  // ---- the bench, taken apart and put together. First as a mandala (0 to 15.5 s), and at the very end of the song as itself.
  const mQ=(ax,an)=>{const n=norm(ax),s=Math.sin(an/2);return[n[0]*s,n[1]*s,n[2]*s,Math.cos(an/2)]},
@@ -1583,28 +1652,45 @@ async function mount(cv,opts={}){
   const[J,A]=await Promise.all([get('so/iron.json').then(r=>r.json()),get('arch.json').then(r=>r.json())]);
   const pic=async(u,unit)=>{const bmp=await createImageBitmap(await(await get(u)).blob());const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bmp);gl.generateMipmap(gl.TEXTURE_2D);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);gl.activeTexture(gl.TEXTURE0);return t};
-  const[,relief]=await Promise.all([pic('so/iron.jpg',8),pic('so/relief.jpg',9),pic('arch.jpg',10)]);
-  const src=[J,A].map(j=>{const u=unb64(j.b64),vao=gl.createVertexArray(),vb=gl.createBuffer(),ib=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,u,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,u,gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.bindVertexArray(emptyVAO);return{vao,vb,p:j.pieces}});
+  const[,relief,archT]=await Promise.all([pic('so/iron.jpg',8),pic('so/relief.jpg',9),pic('arch.jpg',10)]);
+  // ---- how late each place on the rosette goes when it thins (see manFS): from the rosette's own relief. Edges first; last the centre line of each bar and the crests of the pattern
+  const thinBmp=await createImageBitmap(await(await get('so/relief.jpg')).blob()).catch(()=>null),thinOf=name=>{try{const bmp=thinBmp,g=J.pieces[name],ub=unb64(J.b64),dv=new DataView(ub.buffer,ub.byteOffset+g.v,g.nv*16);
+    let u0=9,u1=-9,v0=9,v1=-9;for(let i=0;i<g.nv;i++){const u=dv.getInt16(i*16+6,true)/32000,v=dv.getInt16(i*16+8,true)/32000;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v)}
+    const sx=Math.floor(u0*bmp.width)-2,sy=Math.floor(v0*bmp.height)-2,W=Math.ceil(u1*bmp.width)+2-sx,H=Math.ceil(v1*bmp.height)+2-sy,cv2=document.createElement('canvas');cv2.width=W;cv2.height=H;
+    const cx=cv2.getContext('2d',{willReadFrequently:true});cx.drawImage(bmp,sx,sy,W,H,0,0,W,H);const px=cx.getImageData(0,0,W,H).data,N=W*H,hh=new Float32Array(N),d=new Float32Array(N);
+    for(let i=0;i<N;i++){hh[i]=px[i*4]/255;d[i]=hh[i]>0.13?1e3:0}
+    for(let y=1;y<H;y++)for(let x=1;x<W-1;x++){const i=y*W+x;d[i]=Math.min(d[i],d[i-1]+1,d[i-W]+1,d[i-W-1]+1.414,d[i-W+1]+1.414)}
+    for(let y=H-2;y>=0;y--)for(let x=W-2;x>0;x--){const i=y*W+x;d[i]=Math.min(d[i],d[i+1]+1,d[i+W]+1,d[i+W+1]+1.414,d[i+W-1]+1.414)}
+    const blur=(a,rr)=>{const t=new Float32Array(N),o=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let q=0,n=0;for(let k=-rr;k<=rr;k++){const xx=x+k;if(xx>=0&&xx<W){q+=a[y*W+xx];n++}}t[y*W+x]=q/n}
+     for(let y=0;y<H;y++)for(let x=0;x<W;x++){let q=0,n=0;for(let k=-rr;k<=rr;k++){const yy=y+k;if(yy>=0&&yy<H){q+=t[yy*W+x];n++}}o[y*W+x]=q/n}return o};
+    for(let i=0;i<N;i++)d[i]=Math.min(d[i],40);const hb=blur(hh,6),db=blur(d,5),F=new Float32Array(N);
+    for(let i=0;i<N;i++)F[i]=d[i]<=0?0:clamp(0.40*Math.min(d[i]/6.5,1)+0.34*clamp((d[i]-db[i])/2.0+0.22)+0.26*clamp((hh[i]-hb[i])*9+0.4));
+    const Fs=blur(F,1),out=new Uint8Array(N);for(let i=0;i<N;i++)out[i]=Math.round(255*Fs[i]);
+    const t=gl.createTexture();gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,W,H,0,gl.RED,gl.UNSIGNED_BYTE,out);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+    gl.bindTexture(gl.TEXTURE_2D,archT);gl.activeTexture(gl.TEXTURE0);return{t,r:[sx/bmp.width,sy/bmp.height,bmp.width/W,bmp.height/H]}}catch(e){return null}},thin={A:thinOf('A'),S1:thinOf('S1')};
+  const src=[J,A].map(j=>{const u=unb64(j.b64),vao=gl.createVertexArray(),vb=gl.createBuffer(),ib=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,u,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,u,gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.bindVertexArray(emptyVAO);for(const n in j.pieces){const g=j.pieces[n],dv=new DataView(u.buffer,u.byteOffset+g.v,g.nv*16);const zs=new Float32Array(g.nv);let c=0;for(let i=0;i<g.nv;i++){const z=Math.abs(dv.getInt16(i*16+4,true));if(z>2)zs[c++]=z}const zz=zs.subarray(0,c).sort();g.hm=(zz[Math.floor(c*0.55)]||200)/4000}   /* the usual height of the bar's top, not its one highest point */return{vao,vb,p:j.pieces}});
   // ---- the mandala. Each piece: where it docks, where it comes from (behind us, over our heads), how it turns on the way, how heavy it lands, what state its iron is in
-  const L=[],put=(s,n,x,y,rot,o)=>{const i=L.length;L.push(Object.assign({s,n,x,y,rot,seed:i*1.37+0.5,k:2.1,bow:[0,0,0],ax:[1,0.3,0.2],turn:3,heavy:0.3,bare:0,td:0,rel:13.2,away:norm([x*0.22,0.55+0.1*y,-1]),v:13,ax2:[mR(i,1)-0.5,mR(i,2)-0.5,mR(i,3)-0.5],w:0.5+mR(i,4)},o))};
+  const L=[],put=(s,n,x,y,rot,o)=>{const i=L.length;L.push(Object.assign({s,n,x,y,rot,seed:i*1.37+0.5,k:2.1,bow:[0,0,0],ax:[1,0.3,0.2],turn:3,heavy:0.3,bare:0,td:0,rel:13.2,away:norm([x*0.22,y<-1.5?-0.24:0.55+0.1*y,-1]),   /* what is below the middle goes straight back, so nothing crosses the place where the voice appears */v:13,ax2:[mR(i,1)-0.5,mR(i,2)-0.5,mR(i,3)-0.5],w:0.5+mR(i,4)},o))};
   // the wheel comes first and alone: the largest thing, turning once, slowly, as it crosses the moon; it lands like a lid
-  put(0,'KB',0,0,0,{t0:-1.3,t1:5.3,from:[1.0,2.6,22.5],bow:[0.9,1.7,0],k:1.7,ax:[1,0.35,0],turn:2.7,heavy:1.6,rel:13.5,v:16});
+  put(0,'KB',0,0,0,{t0:-1.3,t1:3.0,dIn:2.88,near:0.7,tw:0.16,from:[1.0,2.6,22.5],bow:[0.9,1.7,0],k:1.7,ax:[1,0.35,0],turn:2.7,heavy:1.6,rel:13.5,v:16});
   // the rosette is the only one that comes burning: a coin spinning end over end, lighting what it passes; it is seated on the song's one early beat
-  put(0,'A',0,0,0,{t0:2.0,t1:6.08,from:[0.9,3.4,21.5],bow:[1.6,4.6,0],k:1.7,ax:[0,1,0.08],turn:9.5,heavy:2.2,hot:1,so:1,bare:1,td:70,melt:1,g0:13.9,dg:1.45,rel:1e9,amb:1.6});
+  put(0,'A',0,0,0,{t0:2.0,t1:6.08,dIn:2.6,near:1.0,tw:0.5,from:[0.9,3.4,21.5],bow:[1.6,4.6,0],k:1.7,ax:[0,1,0.08],turn:9.5,heavy:2.2,hot:1,so:1,bare:1,td:70,melt:1,g0:13.45,dg:2.1,rel:1e9,amb:1.6});
   const rc=2.67,rise=1.04,half=3.57,Ss=[];
   // the four arches each find the wheel their own way: one wheeling flat like a propeller, one closing like a lid, one rolling along its length, one rising from under our feet
   const AR=[{t0:3.6,t1:7.3,from:[-5.2,2.3,21],ax:[0,0,1],turn:2.5,bare:0},{t0:4.3,t1:7.95,from:[0.3,3.7,21.5],ax:[1,0,0],turn:3.14,bare:1,td:34},{t0:5.0,t1:8.6,from:[5.2,2.1,21],ax:[1,0,0],turn:6.28,bare:0,bang:1},{t0:5.5,t1:9.2,from:[0,-3.3,20.5],ax:[0,1,0],turn:2.2,bare:1,td:64}];
   for(let k=0;k<4;k++){const a=Math.PI-k*Math.PI/2,ca=Math.cos(a),sa=Math.sin(a);
-   put(1,k%2?'ARC2':'ARC1',(rc+0.52)*ca,(rc+0.52)*sa,a+Math.PI/2,Object.assign({heavy:1.1,kissAt:[2.56*ca,2.56*sa],rel:13.45+0.1*k,v:14},AR[k]));
+   put(1,k%2?'ARC2':'ARC1',(rc+0.52)*ca,(rc+0.52)*sa,a+Math.PI/2,Object.assign({heavy:1.1,kissAt:[2.56*ca,2.56*sa],rel:13.45+0.1*k,v:14},AR[k],{w1:AR[k].t1,t1:[8.6,7.3,9.2,7.95][k]}));   /* (1 Jan, arrivals) top and bottom form first, where the upright frame has room; the sides as the view widens. w1 keeps the wing's old clock, so from "so" on the wings are where they were */
    // the knobs are small and quick: they come last, on curved paths, like full stops
-   put(0,'DOT',5.32*Math.cos(a+Math.PI/4),5.32*Math.sin(a+Math.PI/4),0,{t0:9.0+0.17*k,t1:10.55+0.15*k,from:[k%2?2.5:-2.5,2.4,19],bow:[k%2?-2:2,1.5,0],ax:[0.3,1,0],turn:5,heavy:0.15,bare:1,td:22,rel:k===3?13.7:12.95+0.05*k,v:11,bang:k===3?1:0});
+   put(0,'DOT',5.32*Math.cos(a+Math.PI/4),5.32*Math.sin(a+Math.PI/4),0,{t0:9.0+0.17*k,t1:9.7+0.15*k,dIn:1.1,near:0.5,from:[k%2?2.5:-2.5,2.4,19],bow:[k%2?-2:2,1.5,0],ax:[0.3,1,0],turn:5,heavy:0.15,bare:1,td:22,rel:k===3?13.7:12.95+0.05*k,v:11,bang:k===3?1:0});
    for(const j of[-1,0,1]){const x=j*2.22,d=rise*x*x/half/half,d1=2*rise*x/half/half,q=Math.hypot(1,d1),lx=x-d1/q*0.80,ly=rc+d+0.80/q;
     Ss.push({x:-sa*lx+ca*ly,y:ca*lx+sa*ly,rot:a-Math.PI-Math.atan(d1),left:k===0&&j===0,k,j})}}
   // the S's come as a loose flock, each end over end at its own pace, and settle one here, one there. Four states of the same iron: painted, straw, purple, blue. The upright one is last
-  const ST=[[8.3,9.0,10.6],[9.9,10.2,10.45],[8.75,9.3,9.7],[9.05,9.5,10.0]],STG=[[0,0],[1,34],[1,48],[1,60]];
+  const ST=[[8.75,9.3,9.7],[8.3,9.0,10.6],[9.05,9.5,10.0],[9.9,10.2,10.45]],STG=[[0,0],[1,34],[1,48],[1,60]];
   Ss.forEach((s,i)=>{const t1=s.left?10.6:ST[s.k][s.j+1===1?2:s.j+1===0?0:1],g=s.left?[0,0]:STG[(i*7+3)%4],fl=3.1+1.3*mR(i,9);
-   put(0,s.left?'S1':['S2','S3','S1'][i%3],s.x,s.y,s.rot,{t0:t1-fl,t1,from:[(mR(i,5)-0.5)*7,1.4+2.1*mR(i,6),20+3*mR(i,7)],bow:[(mR(i,8)-0.5)*3,0.6,0],k:2.0+0.6*mR(i,10),ax:norm([mR(i,11)-0.2,mR(i,12)-0.5,0.25]),turn:3+3.5*mR(i,13),heavy:0.45,bare:g[0],td:g[1],so:s.left?1:0,amb:1,rel:s.left?13.75:13.0+0.6*mR(i,14)})});
+   put(0,s.left?'S1':['S2','S3','S1'][i%3],s.x,s.y,s.rot,{t0:t1-fl,t1,from:[(mR(i,5)-0.5)*7,1.4+2.1*mR(i,6),20+3*mR(i,7)],bow:[(mR(i,8)-0.5)*3,0.6,0],k:2.0+0.6*mR(i,10),ax:norm([mR(i,11)-0.2,mR(i,12)-0.5,0.25]),turn:3+3.5*mR(i,13),heavy:0.45,bare:g[0],td:g[1],so:s.left?1:0,amb:1,melt:s.left?1:0,g0:13.6,dg:1.95,rel:s.left?1e9:13.0+0.6*mR(i,14)})});   /* (1 Jan) the upright S goes with the rosette, the same way: the two letters of "so" thin into the voice together */
   // the rest of the bench goes over us too, and on into the night: rails, posts, uprights, the crest, the other rosette. They are seen again at the end
+  L.forEach(p=>{p.dIn=p.dIn||1.6;p.near=p.near||0.6;p.t0=p.t1-p.dIn});      /* when each begins to form */
   const pass=(s,n,t0,x,y,ax,turn,o)=>{const i=L.length;L.push(Object.assign({s,n,x:0,y:0,rot:mR(i,1)*6.28,seed:i*1.37+0.5,t0,t1:t0+9,from:[x,y*0.62+1.15,16.3+1.4*mR(i,5)],to:[x*2.2+(mR(i,2)-0.5)*5,y+5+3.5*mR(i,3),-44],ax,turn,ph:mR(i,4)*6.28,heavy:0,bare:0,td:0,rel:1e9},o))};
   pass(1,'RAILT',1.5,0.2,2.0,[0,0.2,1],0.9,{rot:0.2});pass(0,'L1',1.2,-1.2,3.1,[0.3,0.2,1],1.4);pass(1,'RAILB',1.6,-0.5,1.8,[0.1,0.3,1],-1.1,{rot:-0.5});
   pass(0,'R1',2.4,2.2,2.9,[0.4,0.3,1],-1.5);pass(0,'B',3.0,-2.6,3.3,[0.2,1,0.1],3.4,{bare:1,td:50});
@@ -1650,38 +1736,46 @@ async function mount(cv,opts={}){
   // the small picture of the iron's outline that becomes its shadow on the leaves
   const shT=gl.createTexture(),shF=gl.createFramebuffer(),was0=gl.getParameter(gl.FRAMEBUFFER_BINDING);gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,shT);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,256,256,0,gl.RED,gl.UNSIGNED_BYTE,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
   gl.bindFramebuffer(gl.FRAMEBUFFER,shF);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,shT,0);gl.bindFramebuffer(gl.FRAMEBUFFER,was0);gl.activeTexture(gl.TEXTURE0);
-  man={src,L,B,P2,relief,fb:null,owlVao,nOwl:OLI.length/16,RUFF,leafVao,nLeaf:LI.length/16,nLeafI:li.length,stemVao,nStemI:SI.length,shT,shF,hero}})().catch(e=>console.warn('mandala',e));
+  man={src,L,B,P2,relief,thin,archT,fb:null,owlVao,nOwl:OLI.length/16,RUFF,leafVao,nLeaf:LI.length/16,nLeafI:li.length,stemVao,nStemI:SI.length,shT,shF,hero}})().catch(e=>console.warn('mandala',e));
  // where a piece is now, and how it is turned
  const manAt=(p,T,all)=>{if(T<p.t0)return null;
-  if(p.to){const u=(T-p.t0)/(p.t1-p.t0);if(u>=1)return null;return{pos:p.from.map((v,i)=>v+(p.to[i]-v)*u),q:mQm(mQ([0,0,1],p.rot),mQ(p.ax,p.turn*u*4+p.ph)),home:0,fly:1}}
-  const dock=[p.x,p.y,0],u=clamp((T-p.t0)/(p.t1-p.t0)),e=1-Math.pow(1-u,p.k),b=Math.sin(Math.PI*u)*(1-u);
-  let pos=dock.map((v,i)=>v+(p.from[i]-v)*(1-e)+p.bow[i]*b),q=mQm(mQ([0,0,1],p.rot),mQ(p.ax,p.turn*(1-mSw(u)))),fly=u<1?1:0;
-  if(!fly){const s=T-p.t1;pos[2]-=0.05*p.heavy*Math.exp(-s*5.5)*Math.sin(s*12);             // it lands with its weight: a little too far, and back
-   for(const o of all)if(o!==p&&o.heavy>0.8&&T>o.t1&&!o.to){const v=T-o.t1;pos[2]-=0.022*o.heavy*Math.exp(-v*5)*Math.sin(v*15)}}   // and what is already there feels it
+  if(p.to)return null;      /* (1 Jan, Laurie) nothing flies in from behind the camera, and nothing flies past, any more */
+  /* we see only the very end of each movement: the last hand's width of travel and a few degrees of turn, on a long soft ease-out, while the piece forms out of the cold (see uArr in manFS) */
+  const dock=[p.x,p.y,0],u=clamp((T-p.t0)/(p.t1-p.t0)),e=1-Math.pow(1-u,3.2),dv=norm([p.from[0]-p.x,p.from[1]-p.y,p.from[2]]),near=p.near||0.8;
+  let pos=dock.map((v,i)=>v+dv[i]*near*(1-e)),q=mQm(mQ([0,0,1],p.rot),mQ(p.ax,(p.tw||0.24)*(1-e))),fly=u<1?1:0;
+  if(!fly){const s=T-p.t1;pos[2]-=0.016*p.heavy*Math.exp(-s*4.2)*Math.sin(s*7.6);             // it lands with its weight: a little too far, and back
+   for(const o of all)if(o!==p&&o.heavy>0.8&&T>o.t1&&!o.to){const v=T-o.t1;pos[2]-=0.004*o.heavy*Math.exp(-v*4.5)*Math.sin(v*8.5)}}   // and what is already there feels it
   if(T>p.rel){const s=T-p.rel,d=s-0.7*(1-Math.exp(-s/0.7));pos=pos.map((v,i)=>v+p.away[i]*p.v*d);q=mQm(q,mQ(p.ax2,p.w*d));fly=1}     // let go: no fall, only drift
   return{pos,q,home:clamp((T-p.t1)/0.3),fly}};
- const manHeat=(p,T)=>{let h=0;if(p.hot)h=T<p.t1?0.86:0.86*Math.exp(-(T-p.t1)/1.5);
+ const manHeat=(p,T)=>{let h=0;if(p.hot)h=T<p.t1?0.78:0.78*Math.exp(-(T-p.t1)/1.5);
   if(p.so)h=Math.max(h,(p.n==='A'?0.80:0.95)*ease((T-11.2)/1.5)*(p.n==='A'?1:1-ease((T-13.5)/1.5)));    // slowly, the upright S and the rosette are put back in the fire: so
   if(p.bang)h=Math.max(h,0.92*ease((T-12.22)/0.28)*(1-ease((T-13.0)/1.1)));    /* and for a breath, as his first word is sung, the arch and the knob at its foot: so! */
-  if(p.melt)h=Math.max(h,0.86*ease((T-p.g0+0.9)/1.0));return h};
- // the camera: [aim x, aim y, how far, round, under(-) or over(+), roll]. It drifts; three times it cuts in close
- const manCam=T=>{
-  if(T<5.0)return[0.2*Math.sin(T*0.31),0.05+1.5*(1-mSw(T/4.2)),15.6-0.21*T,0.035*Math.sin(T*0.23+1),0.02,0.11*(1-mSw(T/5.2))];                 // looking up the night as the bench goes over
-  if(T<6.08){const u=(T-5.0)/1.08,hr=man.hero;return[hr[0]+0.05*u,hr[1]-0.2+0.1*u,1.72-0.1*u,Math.PI-0.24+0.14*u,-0.07,0.05-0.03*u,1.12]}     // from behind, through one beech leaf: the burning rosette comes to its seat, and the leaf is lit through
-  if(T<7.9){const u=(T-5.45)/2.45;return[0.75+0.5*u,0.55-0.25*u,2.75-0.2*u,0.55-0.15*u,-0.86+0.06*u,0.05-0.03*u]}            // close under the rosette as it is seated and its heat goes into the wheel
-  if(T<9.5){const u=(T-7.9)/1.6;return[0.1-0.1*u,0,14.6-0.45*u,0.13-0.07*u,0.05,0.022-0.02*u]}                               // back: the arches closing, the colours spreading
-  if(T<10.85){const u=(T-9.5)/1.35;return[-3.35+0.1*u,0.15,2.7-0.35*u,-0.5+0.25*u,-0.28,0.04-0.04*u]}                        // close beside the place of the upright S, as it comes past us and stands
-  const u=mSw((T-13.7)/1.8),d=13.95-0.13*(Math.min(T,13.7)-10.85);return[0,-0.2*u,Math.exp(Math.log(d)*(1-u)+Math.log(10.5)*u),0,0.02+0.1*u,0]};   // all of it, still: so. Then it lets go, and we close on what stays
+  return h};
+ // the camera: [aim x, aim y, how far, round, under(-) or over(+), roll].
+ // (1 Jan, Laurie: no camera changes, peaceful, continuous, perhaps "a gradual start in macro on the rosette as it lands down".) ONE move, no cuts: it begins close on the place
+ // where the rosette will be seated, a little to one side, and breathes out and round to square-on without ever turning back, so the frame grows to take in each thing as it comes home;
+ // all of it is in view for "so", it holds, and drifts in a very little as the iron leaves. Monotone cubic between keys, so it never overshoots or reverses.
+ const CAMK=[[0,0,0,6.4,0.40,-0.10,0.02],[4.0,0,0,6.8,0.36,-0.09,0.02],[6.1,0,-0.03,7.7,0.30,-0.07,0.015],[7.3,0,-0.10,9.5,0.24,-0.055,0.011],[8.6,0,-0.28,11.7,0.16,-0.03,0.006],[9.8,0,-0.55,13.5,0.08,0,0],[11.2,0,-0.8,15.0,0.02,0.02,0],[13.7,0,-0.8,15.1,0,0.02,0],[15.6,0,-0.12,13.6,0,0.05,0]];   /* from 9.8 the aim is a little low, so the whole mandala sits higher and clear of the words */
+ const camSlopes=CAMK[0].slice(1).map((_,c)=>{const n=CAMK.length,h=[],d=[],m=new Array(n).fill(0);for(let i=0;i<n-1;i++){h.push(CAMK[i+1][0]-CAMK[i][0]);d.push((CAMK[i+1][c+1]-CAMK[i][c+1])/h[i])}
+  for(let i=1;i<n-1;i++)if(d[i-1]*d[i]>0){const w1=2*h[i]+h[i-1],w2=h[i]+2*h[i-1];m[i]=(w1+w2)/(w1/d[i-1]+w2/d[i])}m[0]=d[0];m[n-1]=0;return m});
+ const manCam=T=>{const n=CAMK.length;let i=0;while(i<n-2&&T>CAMK[i+1][0])i++;const t0=CAMK[i][0],h=CAMK[i+1][0]-t0,u=clamp((T-t0)/h),u2=u*u,u3=u2*u;
+  return CAMK[0].slice(1).map((_,c)=>(2*u3-3*u2+1)*CAMK[i][c+1]+(u3-2*u2+u)*h*camSlopes[c][i]+(-2*u3+3*u2)*CAMK[i+1][c+1]+(u3-u2)*h*camSlopes[c][i+1])};
  // ---- four wings' worth of feathers: as each arch comes home a wing winds round it, like ivy round a rail, turning as it goes; they unwind and are gone before "so" is lit.
  // The feathers on the far side of the bar are drawn before the iron and those on the near side after it, so the coil really goes round
  // (31 Dec, Laurie: "The wing should come in sooner on the bar and stay on the bar of iron.") Each wing now belongs to its arch: it is already winding while the bar is
  // still in the air, it rides the bar's own turning and landing, stays coiled on it through "so", and leaves with it when the bar is let go.
  const qV=(q,v)=>{const[x,y,z,w]=q,ix=w*v[0]+y*v[2]-z*v[1],iy=w*v[1]+z*v[0]-x*v[2],iz=w*v[2]+x*v[1]-y*v[0],iw=-x*v[0]-y*v[1]-z*v[2];return[ix*w-iw*x-iy*z+iz*y,iy*w-iw*y-iz*x+ix*z,iz*w-iw*z-ix*y+iy*x]};
  let wingBars=null;const wingBar=j=>{if(!wingBars)wingBars=man.L.filter(p=>p.kissAt);return wingBars[j]};
- const wingPose=(T,j)=>{const p=wingBar(j),a=Math.PI-j*Math.PI/2,ca=Math.cos(a),sa=Math.sin(a),t0=p.t1-2.3,k=ease((T-t0)/1.7),fo=ease((T-p.t1-0.5)/1.8),st=manAt(p,Math.max(T,p.t0+0.01),man.L);
+ const wingPose=(T,j)=>{const p=wingBar(j),a=Math.PI-j*Math.PI/2,ca=Math.cos(a),sa=Math.sin(a),t0=p.t1-1.6,tL=T-(p.w1||p.t1)+2.3,k=0.8+0.2*ease((T-t0)/2.1),fo=ease((T-p.t1-0.3)/1.5),st=manAt(p,Math.max(T,p.t0+0.01),man.L);
   const qd=mQ([0,0,1],p.rot),qr=mQm(st.q,[-qd[0],-qd[1],-qd[2],qd[3]]),R=v=>qV(qr,v),c0=[3.02*ca-p.x,3.02*sa-p.y,0],c=R(c0),C=[st.pos[0]+c[0],st.pos[1]+c[1],st.pos[2]+c[2]];
-  return{C,A:R([-sa,ca,0]),E1:R([0,0,1]),r0:0.72+0.9*(1-k)-0.26*fo,b:0,pitch:0.95,th0:-1.2+2.6*k+0.25*Math.min(T-t0,5.5)+0.05*Math.max(0,T-t0-5.5),dir:1,splay:0.42+0.5*(1-k)-0.30*fo,spread:0.2+0.8*k,curl:-0.2,h0:-2.8-1.5*(1-k),size:4.4-1.5*fo,lit:ease((T-t0)/0.6)*(1-ease((T-14.4)/1.0)),seed:j+1,bar:st.pos}};
- const wingsNow=T=>{const o=[];if(T<4.9||T>15.45||typeof feathers==='undefined'||!feathers.ok)return o;for(let j=0;j<4;j++){const p=wingBar(j);if(T<p.t1-2.3)continue;const q=wingPose(T,j);q.prev=wingPose(T-0.33,j);for(const f of feathers.evalWing(q)){f.bar=q.bar;f.barN=q.E1;o.push(f)}}return o};
+  /* (1 Jan) the landing carries through the wing: it swings on a little past where it will rest, and comes back, twice, smaller; at rest it breathes, each wing in its own time;
+     and it lifts in the warm air when the iron under it, or the rosette, is hot */
+  const sl=T-p.t1,ring=sl>0?Math.exp(-sl*1.9)*Math.sin(sl*6.4):0,br=fo*(0.022*Math.sin(T*0.93+j*1.7)+0.012*Math.sin(T*1.61+j*2.9)),warmth=fo*Math.min(1,0.9*manHeat(p,T)+0.35*manHeat(man.L[1],T)*(T<p.rel?1:0));
+  const c1=R([2.67*ca-p.x,2.67*sa-p.y,0]);
+  return{C,C0:[st.pos[0]+c1[0],st.pos[1]+c1[1],st.pos[2]+c1[2]],A:R([-sa,ca,0]),E1:R([0,0,1]),r0:0.72+0.9*(1-k)-0.26*fo+0.05*warmth,b:0,pitch:0.95,th0:-1.2+2.6*k+0.25*Math.min(tL,5.5)+0.05*Math.max(0,tL-5.5)+0.10*ring,dir:1,
+   splay:0.42+0.5*(1-k)-0.30*fo+0.16*ring+br+0.13*warmth,spread:0.2+0.8*k+0.5*br,curl:-0.2-0.22*ring+0.10*warmth,h0:-2.8-1.5*(1-k),size:4.4-1.5*fo,flutter:0.5-0.22*fo+0.25*warmth,lit:ease((T-t0)/0.9)*(1-ease((T-(j===3?13.9:14.4))/1.0)),seed:j+1,bar:st.pos}};
+ const wingsNow=T=>{const o=[];if(T<4.9||T>15.45||typeof feathers==='undefined'||!feathers.ok)return o;for(let j=0;j<4;j++){const p=wingBar(j);if(T<p.t1-1.6)continue;const q=wingPose(T,j);q.prev=wingPose(T-0.33,j);const g=clamp((T-p.t1+1.6)/2.0);   /* the wing forms on its bar: each feather grows from its root, the ones nearest the shaft first */
+  for(const f of feathers.evalWing(q)){if(g<1){const sp=clamp((f.fl/q.flutter-0.4)/0.8),a=clamp((g-sp*0.55)/0.45),gr=a*a*(3-2*a);if(gr<0.02)continue;f.L*=gr;f.W*=0.35+0.65*gr;f.lit*=Math.min(1,gr*5)}f.bar=q.bar;f.barN=q.E1;o.push(f)}}return o};
  // ---- the owl: for one beat in the drums the bench looks back at us. Its two wheels are a barn owl's eyes, the rosettes their dark pupils; two crest scrolls are its brows,
  // the two arches the cheeks that close the heart of its face at the chin, an S the beak, a knob the chin. Cream paint and rust are a barn owl's colours already. It tilts its head. The pan is behind it: the pale of its face.
  const owlOn=T=>typeof bareNow==='function'?bareNow(T)===2:(T>=216.03&&T<216.85);
@@ -1690,13 +1784,14 @@ async function mount(cv,opts={}){
  const owlEyes=(T,w,h)=>{if(!man||!owlOn(T))return[];const c=openingCam(T,w,h),U=Math.min(w,h),V=c.VP;return[-2.75,2.75].map(x=>{const y=0.6,cw=V[3]*x+V[7]*y+V[15];return[(V[0]*x+V[4]*y+V[12])/cw*w/2/U,(V[1]*x+V[5]*y+V[13])/cw*h/2/U,2.45*c.F/c.dist]})};
  const openingCam=(T,w,h)=>{const intro=T<15.6,end=T>END0,owl=!intro&&!end&&owlOn(T);if(!man||(!intro&&!end&&!owl))return{on:false};const U=Math.min(w,h),F=1.4,cy=owl?potAt[1]:intro?-0.03:-0.05,cx=owl?potAt[0]:0;
   let knock=0;if(intro)for(const p of man.L)if(p.heavy>0.8&&T>p.t1&&!p.to){const s=T-p.t1;knock+=p.heavy*Math.exp(-s*7)*Math.sin(s*31)}       // the camera feels the heavy pieces land
-  const ou=clamp((T-216.03)/0.82),[ax,ay,dist,yaw,el,roll,fo]=intro?manCam(T):owl?[0,-0.5,21.6-0.8*ou,0.10-0.2*ease(ou),0.03,-0.07+0.19*ease(ou*1.3)]:[0.2*Math.sin((T-268)*0.21),0,25.4-0.29*(T-END0),0.02+0.05*Math.sin((T-268)*0.23),0.03,0.012*Math.sin((T-268)*0.4)],hand=0.004*Math.sin(T*1.3)+0.003*Math.sin(T*2.9+1)+0.004*knock;
-  const eye=[ax+dist*Math.sin(yaw)*Math.cos(el),ay+dist*Math.sin(el)+0.01*knock,dist*Math.cos(yaw)*Math.cos(el)];
+  const ou=clamp((T-216.03)/0.82),[ax,ay,dist,yaw,el,roll,fo]=intro?manCam(T):owl?[0,-0.5,21.6-0.8*ou,0.10-0.2*ease(ou),0.03,-0.07+0.19*ease(ou*1.3)]:[0.2*Math.sin((T-268)*0.21),0,25.4-0.29*(T-END0),0.02+0.05*Math.sin((T-268)*0.23),0.03,0.012*Math.sin((T-268)*0.4)],hand=0.003*Math.sin(T*1.3)+0.002*Math.sin(T*2.9+1)+(intro?0:0.004)*knock;
+  const eye=[ax+dist*Math.sin(yaw)*Math.cos(el),ay+dist*Math.sin(el)+(intro?0:0.01)*knock,dist*Math.cos(yaw)*Math.cos(el)];
   const fw=norm([ax-eye[0],ay-eye[1],-eye[2]]),r0=norm(cross(fw,[0,1,0])),u0=cross(r0,fw),cr=Math.cos(roll+hand),sr=Math.sin(roll+hand),rt=add(mul(r0,cr),u0,sr),up_=add(mul(u0,cr),r0,-sr);
   const sx=F*U*2/w,sy=F*U*2/h,oy=cy*U*2/h,ox=cx*U*2/w,nr=0.15,fr=90,za=(fr+nr)/(fr-nr),zb=-2*fr*nr/(fr-nr),e=[-dot(rt,eye),-dot(up_,eye),-dot(fw,eye)];
   const VP=new Float32Array([sx*rt[0]+ox*fw[0],sy*up_[0]+oy*fw[0],za*fw[0],fw[0],sx*rt[1]+ox*fw[1],sy*up_[1]+oy*fw[1],za*fw[1],fw[1],sx*rt[2]+ox*fw[2],sy*up_[2]+oy*fw[2],za*fw[2],fw[2],sx*e[0]+ox*e[2],sy*e[1]+oy*e[2],za*e[2]+zb,e[2]]);
   return{on:true,owl,VP,eye,fw,rt,up:up_,dist,focus:fo||dist,F,cy}};
- const opening=(w,h)=>{const T=sT;if(!man||(flight!=='score'&&flight!=='free'))return;const intro=T<15.6,end=T>END0,owl=!intro&&!end&&owlOn(T);if(!intro&&!end&&!owl)return;const U=Math.min(w,h),F=1.4,cy=owl?potAt[1]:intro?-0.03:-0.05;
+ const opening=(w,h)=>{const T=sT;if(!man||(flight!=='score'&&flight!=='free'))return;const intro=T<15.6,end=T>END0,owl=!intro&&!end&&owlOn(T);if(!intro&&!end&&!owl)return;if(intro&&T<0.12)return;   /* before the song runs (the page waiting for a touch) there is only the night */
+  const U=Math.min(w,h),F=1.4,cy=owl?potAt[1]:intro?-0.03:-0.05;
   if(!man.fb||man.fb.w!==w||man.fb.h!==h){if(man.fb){gl.deleteTexture(man.fb.t);gl.deleteTexture(man.fb.c);gl.deleteRenderbuffer(man.fb.d);gl.deleteFramebuffer(man.fb.f)}
    const was=gl.getParameter(gl.FRAMEBUFFER_BINDING),mkT=(unit,fmt,ifmt)=>{const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,ifmt,w,h,0,fmt,gl.UNSIGNED_BYTE,null);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);return t};
@@ -1706,18 +1801,19 @@ async function mount(cv,opts={}){
   const list=owl?OWL:intro?man.L:man.B,st=owl?OWL.map(p=>({pos:[p.x,p.y,0],q:mQ([0,0,1],p.rot),home:1,fly:0})):end?list.map((p,i)=>endAt(p,i,T,nestFor(w,h))):list.map(p=>manAt(p,T,list));
   const cam=openingCam(T,w,h),{VP,eye,dist,focus}=cam;
   // what is hot, and where: it lights its neighbours
-  let hs=0;const hp=[0,0,0],heat=list.map((p,i)=>{if(!st[i]||!intro)return[0,0];const v=manHeat(p,T),k2=p.melt?clamp((T-p.g0)/p.dg):0,m=k2*k2*(3-2*k2),wg=Math.max(0,v-0.15)*(p.amb||0.5)*(1-m);hs+=wg;for(let j=0;j<3;j++)hp[j]+=wg*st[i].pos[j];return[v,m]});
+  let hs=0;const hp=[0,0,0],heat=list.map((p,i)=>{if(!st[i]||!intro)return[0,0];const v=manHeat(p,T),k2=p.melt?clamp((T-p.g0)/p.dg):0,kin=p.to?1:clamp((T-p.t0)/(0.92*(p.t1-p.t0))),mA=Math.pow(1-kin,1.7),m=Math.max(k2*k2*(3-2*k2),mA),wg=Math.max(0,v-0.15)*(p.amb||0.5)*(1-m);hs+=wg;for(let j=0;j<3;j++)hp[j]+=wg*st[i].pos[j];return[v,m,mA>0.001?1:0]});
   // where iron has met iron: the rosette in the wheel on the beat, then each arch as it touches the rim. Heat creeps out from there, the oxide ahead of it
   const ign=new Float32Array(20),ignH=new Float32Array(5),ignT=new Float32Array(5);if(intro){const s=T-6.08;if(s>0){ign.set([0,0,Math.min(2.6,1.9+0.3*s),0.9*Math.exp(-s/1.7)],0);ignH[0]=1.0;ignT[0]=Math.min(1,s/3.6)}
    let n=1;for(const p of list)if(p.kissAt&&T>p.t1){const s=T-p.t1;ign.set([p.kissAt[0],p.kissAt[1],Math.min(0.8,0.25+0.35*s),0.7*Math.exp(-s/0.9)],n*4);ignH[n]=0.7;ignT[n]=Math.min(0.8,s/2.6);n++}}
   const soK=intro?ease((T-11.3)/1.2)*(1-ease((T-13.3)/0.9)):0,up=intro?ease((T-0.1)/1.2):owl?1.7:ease((T-END0)/0.3),nestK=end?ease((T-270.8)/2.6):0,dustK=end?ease((T-268.3)/1.2):0,out=intro?1-ease((T-15.0)/0.5):1,was=gl.getParameter(gl.FRAMEBUFFER_BINDING);
-  const leaves=intro&&T>0.6;
+  const leaves=intro&&T>0.6&&S.leaves===1;   /* 1 Jan: the beech is out (Laurie: not well rendered, bouncing; fewer things). stage.settings.leaves=1 brings it back */
   if(leaves){let Q=man.P2.sh;gl.bindFramebuffer(gl.FRAMEBUFFER,man.shF);gl.viewport(0,0,256,256);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.useProgram(Q.p);let at=-1;
    list.forEach((p,i)=>{const s=st[i];if(!s||p.to||Math.abs(s.pos[2])>3)return;const S=man.src[p.s],g=S.p[p.n];if(at!==p.s){at=p.s;gl.bindVertexArray(S.vao);gl.bindBuffer(gl.ARRAY_BUFFER,S.vb)}gl.vertexAttribPointer(0,4,gl.SHORT,false,16,g.v);gl.vertexAttribPointer(1,4,gl.SHORT,false,16,g.v+8);
     s.M=s.M||mM(s.q,s.pos);gl.uniformMatrix4fv(Q.u('M'),false,s.M);gl.uniform1f(Q.u('uA'),1-clamp((Math.abs(s.pos[2])-0.2)/2.8));gl.drawElements(gl.TRIANGLES,g.ni,gl.UNSIGNED_SHORT,g.i)});
    gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,man.shT);gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0)}
   gl.bindFramebuffer(gl.FRAMEBUFFER,man.fb.f);gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
-  const wingF=intro?wingsNow(T):[],wingO={T,L:norm([moonAt[0]*0.3,0.45,0.85]),up:[0,1,0],moonI:1.15,amb:[0.10,0.125,0.19],glowC:[1,0.5,0.16],glow:0.5*Math.min(1,hs),C:hs>0?[hp[0]/hs,hp[1]/hs,0.8]:[0,0,0.8],R:5,gain:1,focus,ap:dist<6?5:1},
+  const wf=intro?(1-0.35*ease((T-10.3)/1.0))*(1-0.55*ease((T-13.2)/0.8)):1,wingF=intro?wingsNow(T):[],wingO={T,L:norm([moonAt[0]*0.55,0.88,0.32]),up:[0,1,0],moonI:1.8*up*(1-0.45*soK)*wf,amb:[0.060*wf,0.082*wf,0.135*wf],glowC:[1,0.52,0.18],glow:1.25*Math.min(1.3,hs),C:hs>0?[hp[0]/hs,hp[1]/hs,0.5]:[0,0,0.5],R:3.2,gain:1,focus,ap:dist<8?5:1,
+   bars:intro?[0,1,2,3].map(j=>{const q=wingPose(T,j);return{P:q.C,D:q.A,r:0.16,half:3.3}}):[]},
    wingDraw=front=>{const l=wingF.filter(f=>{const m=[0,1,2].map(i=>f.P[i]+f.Y[i]*f.L*0.5-f.bar[i]),e=[0,1,2].map(i=>eye[i]-f.bar[i]);return((m[0]*f.barN[0]+m[1]*f.barN[1]+m[2]*f.barN[2])*(e[0]*f.barN[0]+e[1]*f.barN[1]+e[2]*f.barN[2])>0)===front});if(!l.length)return;gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.NONE]);gl.depthMask(false);gl.disable(gl.DEPTH_TEST);feathers.draw({VP,eye},[],l,wingO);
     gl.bindFramebuffer(gl.FRAMEBUFFER,man.fb.f);gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)};
   wingDraw(false);
@@ -1725,16 +1821,18 @@ async function mount(cv,opts={}){
    feathers.draw({VP,eye},[],man.RUFF.map(f=>feathers.one(f)),{T,L:norm([moonAt[0]*0.5,0.80,0.56]),up:[0,1,0],moonI:1.25,amb:[0.05,0.066,0.105],glowC:[1,0.5,0.16],glow:0.9,C:[0,-0.5,0.8],R:6,gain:1});
    gl.bindFramebuffer(gl.FRAMEBUFFER,man.fb.f);gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND)}
   gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,man.relief);gl.activeTexture(gl.TEXTURE0);
-  let Q=P.man;gl.useProgram(Q.p);gl.uniformMatrix4fv(Q.u('VP'),false,VP);gl.uniform1f(Q.u('T'),T);gl.uniform3fv(Q.u('uEye'),eye);gl.uniform3fv(Q.u('uL'),norm([moonAt[0]*0.5,0.80,0.56]));
+  let Q=P.man;gl.useProgram(Q.p);gl.uniformMatrix4fv(Q.u('VP'),false,VP);gl.uniform1f(Q.u('T'),T);gl.uniform3fv(Q.u('uEye'),eye);gl.uniform3fv(Q.u('uL'),norm([moonAt[0]*0.55,0.88,0.32]));
   gl.uniform2f(Q.u('uMoonW'),moonAt[0]*13.8/F,(-moonAt[1]-cy)*13.8/F);gl.uniform1i(Q.u('uRelief'),9);const done=intro?ease((T-10.75)/0.4)*(1-ease((T-11.4)/0.6)):0;gl.uniform1f(Q.u('uKey'),up*(1.35+0.5*done-1.05*soK)*(1-0.30*nestK));gl.uniform1f(Q.u('uEnd'),end?1:0);gl.uniform1f(Q.u('uErode'),0.13);gl.uniform1f(Q.u('uRim'),end?0.10+0.9*nestK:0);if(end){gl.uniform4fv(Q.u('uBurn[0]'),new Float32Array(BURN.flat()));gl.uniform4fv(Q.u('uRip[0]'),new Float32Array(RIP.flat()))}gl.uniform1f(Q.u('uShaft'),intro?0.8-0.3*done:0.45);gl.uniform3f(Q.u('uMoonS'),w/2+moonAt[0]*U,h/2-moonAt[1]*U,U);
   gl.uniform4fv(Q.u('uIgn[0]'),ign);gl.uniform1fv(Q.u('uIgnH[0]'),ignH);gl.uniform1fv(Q.u('uIgnT[0]'),ignT);gl.uniform1f(Q.u('uFocus'),focus);gl.uniform2f(Q.u('uFog'),intro?18:28,intro?0.17:0.065);
   const amb=Math.min(1.3,hs*0.55),potW=[potAt[0]*dist/F,(potAt[1]-cy)*dist/F,1.4];if(end){{const ka=dustK*(1.5+3.5*nestK);gl.uniform3f(Q.u('uAmb'),0.9*ka,0.86*ka,0.78*ka)}gl.uniform3fv(Q.u('uAmbAt'),potW);gl.uniform1f(Q.u('uCaus'),0.45*dustK)}else{gl.uniform3f(Q.u('uAmb'),1.3*amb,0.47*amb,0.09*amb);gl.uniform3f(Q.u('uAmbAt'),hs>0?hp[0]/hs:0,hs>0?hp[1]/hs:0,hs>0?hp[2]/hs:0);gl.uniform1f(Q.u('uCaus'),Math.min(1.3,amb*1.2))}
   const each=(Q,fn)=>{let at=-1;list.forEach((p,i)=>{const s=st[i];if(!s||heat[i][1]>=0.995)return;const S=man.src[p.s],g=S.p[p.n];if(at!==p.s){at=p.s;gl.bindVertexArray(S.vao);gl.bindBuffer(gl.ARRAY_BUFFER,S.vb)}
    gl.vertexAttribPointer(0,4,gl.SHORT,false,16,g.v);gl.vertexAttribPointer(1,4,gl.SHORT,false,16,g.v+8);s.M=s.M||mM(s.q,s.pos);gl.uniformMatrix4fv(Q.u('M'),false,s.M);gl.uniform1f(Q.u('uSeed'),p.seed);fn(p,g,heat[i],s)})};
   const close=dist<6;
-  each(Q,(p,g,[v,m],s)=>{gl.uniform3f(Q.u('at_'),p.x,p.y,p.rot);gl.uniform1i(Q.u('uIron'),p.s?10:8);gl.uniform1f(Q.u('uRel'),p.s?0:1);gl.uniform3f(Q.u('uTx'),s.M[0],s.M[1],s.M[2]);gl.uniform3f(Q.u('uTy'),s.M[4],s.M[5],s.M[6]);
-   gl.uniform1f(Q.u('uDim'),p.to?0.3:1);gl.uniform1f(Q.u('uHeat'),v);gl.uniform1f(Q.u('uMelt'),m);gl.uniform1f(Q.u('uBare'),p.bare);gl.uniform1f(Q.u('uTd'),p.td);gl.uniform1f(Q.u('uHome'),s.home);
-   gl.uniform1f(Q.u('uSide'),1);gl.drawElements(gl.TRIANGLES,g.ni,gl.UNSIGNED_SHORT,g.i);if(s.fly||close){gl.uniform1f(Q.u('uSide'),-1);gl.drawElements(gl.TRIANGLES,g.ni,gl.UNSIGNED_SHORT,g.i)}});
+  each(Q,(p,g,[v,m,arr],s)=>{gl.uniform3f(Q.u('at_'),p.x,p.y,p.rot);gl.uniform1f(Q.u('uArr'),arr||0);gl.uniform1f(Q.u('uHm'),g.hm||0.05);gl.uniform1i(Q.u('uIron'),p.s?10:8);gl.uniform1f(Q.u('uRel'),p.s?0:1);gl.uniform3f(Q.u('uTx'),s.M[0],s.M[1],s.M[2]);gl.uniform3f(Q.u('uTy'),s.M[4],s.M[5],s.M[6]);
+   gl.uniform1f(Q.u('uDim'),p.to?0.3:1);gl.uniform1f(Q.u('uFoc'),intro&&!p.to?Math.max((1-0.55*ease((T-p.t1-0.6)/1.6))*(p.melt?1:1-0.6*ease((T-13.2)/0.8)),Math.min(1,v*1.6)):1);gl.uniform1f(Q.u('uHeat'),v);gl.uniform1f(Q.u('uMelt'),m);gl.uniform1f(Q.u('uBare'),p.bare);gl.uniform1f(Q.u('uTd'),p.td);gl.uniform1f(Q.u('uHome'),s.home);
+   const thn=m>0&&man.thin&&man.thin[p.n];gl.uniform1i(Q.u('uThin'),10);gl.uniform1f(Q.u('uThinOn'),thn?1:0);if(m>0)gl.uniform3f(Q.u('uVo'),vE,vP,vB);if(thn){gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,thn.t);gl.uniform4fv(Q.u('uThinR'),thn.r);gl.uniform3f(Q.u('uVo'),vE,vP,vB)}
+   gl.uniform1f(Q.u('uSide'),1);gl.drawElements(gl.TRIANGLES,g.ni,gl.UNSIGNED_SHORT,g.i);if(s.fly||close||m>0){gl.uniform1f(Q.u('uSide'),-1);gl.drawElements(gl.TRIANGLES,g.ni,gl.UNSIGNED_SHORT,g.i)}
+   if(thn){gl.bindTexture(gl.TEXTURE_2D,man.archT);gl.activeTexture(gl.TEXTURE0)}});
   if(leaves){ // the sprays: what the iron rests on. They give under each landing, lean from what passes, and curl and turn copper near the rosette
    const imp=new Float32Array(32),gust=new Float32Array(16);let n=0,m=0;
    list.forEach((p,i)=>{const s=st[i];if(!s||p.to)return;if(p.heavy>0.4&&T>p.t1&&n<8){const v=T-p.t1,hold=1-ease((T-p.rel)/0.5);imp.set([p.x,p.y,p.heavy*0.20*Math.exp(-v*3.2)*Math.cos(v*10)*hold,p.heavy*0.05*(1-Math.exp(-v*2))*hold],n*4);n++}
@@ -1790,7 +1888,7 @@ async function mount(cv,opts={}){
   f3('uEye',cam.eye);f3('uRt',cam.right);f3('uDn',cam.down);f3('uL',Lm);f3('uC',C);f3('uUp',up);f1('uR',R);f1('uFoc',cam.f);f1('uUmin',U);f1('T',x);
   f2('uPot',0.5+potAt[0]*U/w,0.5+potAt[1]*U/h);f1('uPotR',potAt[2]);f1('uSolid',solid);f1('uMoonI',moonsNow[0]);f1('uKal',kal);f1('uThrow',thrown);
   gl.uniform4f(Q.u('uFig'),fa,fb,fm,0);
-  const list=G.L.map(p=>{const at=242.9+0.42*p.order,end=260.4+0.20*p.order,rise=ease((x-at)/2.6),fold=ease((x-end)/3.4),fe=ease((fe0-0.22*p.order)/5.2);
+  const list=G.L.map(p=>{const at=242.9+0.42*p.order,end=260.4+0.20*p.order,rise=ease((x-at)/2.6),fold=ease((x-end)/3.4),fe=S.paneFeathers===0?0:ease((fe0-0.22*p.order)/5.2);   /* 1 Jan, Laurie: "The grave stone runic kaladreo wonders to still become feathers": the panes do turn to feathers; only the wings' embrace is off */
    const lam=(Math.PI/2*(1-rise)+p.lean*rise)*(1-fold)+(Math.PI/2+0.03)*fold,Y=norm(add(mul(up,Math.cos(lam)),p.d,Math.sin(lam)));
    const X=rotAbout(p.tan,Y,(p.twist*rise+0.05*Math.sin(x*0.5+p.seed*6))*(1-fold)),N=cross(X,Y),B=add(add(C,p.d,p.ring*R),up,-0.04*R);
    const lit=ease((x-at)/0.9)*(1-ease((x-end-2.5)/0.9)),hot=x>at?Math.exp(-Math.max(0,x-at-0.6)/1.7):0,mid=add(B,Y,p.H*R),far=Math.hypot(...sub(mid,cam.eye));
@@ -1858,6 +1956,7 @@ async function mount(cv,opts={}){
    gl.useProgram(Q.p);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,data,0,k*20);
    const f1=(n,a)=>gl.uniform1f(Q.u(n),a),f3=(n,v)=>gl.uniform3f(Q.u(n),v[0],v[1],v[2]);
    gl.uniformMatrix4fv(Q.u('uVP'),false,M);f1('T',o.T==null?sT:o.T);f3('uEye',eye);f3('uL',o.L||up);f3('uC',o.C||C);f3('uUp',o.up||up);f3('uGlowC',o.glowC||[1,.8,.55]);f3('uAmb',o.amb||[.05,.066,.105]);
+   {const bp=new Float32Array(16),bd=new Float32Array(16);(o.bars||[]).slice(0,4).forEach((b,i)=>{bp.set([b.P[0],b.P[1],b.P[2],b.r||0.15],i*4);bd.set([b.D[0],b.D[1],b.D[2],b.half||3],i*4)});gl.uniform4fv(Q.u('uBarP[0]'),bp);gl.uniform4fv(Q.u('uBarD[0]'),bd)}
    f1('uR',o.R||R);f1('uMoonI',o.moonI==null?1:o.moonI);f1('uSolid',o.solid||0);f1('uFocus',o.focus||1);f1('uAp',o.ap||0);f1('uGlow',o.glow||0);f1('uGain',o.gain==null?1:o.gain);
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArraysInstanced(gl.TRIANGLES,0,288,k);
    gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.bindVertexArray(emptyVAO);gl.disable(gl.BLEND);return k};
@@ -1896,18 +1995,19 @@ async function mount(cv,opts={}){
     feathers.draw(cm,ws,[],Object.assign({},base,{focus:z,glow:.25}))}
    return}
   if(flight!=='score')return;
-  if(part==='drums'){const G=tube(x);if(!G||bareNow(x)||triNow(x)>.02||x<188.2||x>242.5)return;const BARL=bars(1)-bars(0);
+  if(part==='drums'){const G=tube(x);if(!S.drumWings||!G||bareNow(x)||triNow(x)>.02||x<188.2||x>242.5)return;   /* 1 Jan: Laurie wants no literal feathers in the drums; stage.settings.drumWings=1 brings them back */const BARL=bars(1)-bars(0);
    const pose=(t,i)=>{const g=tube(t)||G,bar=(t-bars(0))/BARL,burst=ease((t-240.94)/0.9);let cl=(.5-.5*Math.cos(Math.PI*bar))*(1-.85*g.dust)*(1-.9*g.rise)*(1-burst);const e=.8*cl*cl*(3-2*cl);
     return{C,A:up,E1:e1,dir:1,seed:i+1,r0:R*lerp(1.12,.30,e)*(1+2.5*burst),b:lerp(.16,.03,e)+.22*g.rise,pitch:0,th0:i*Math.PI/2+t*.10+1.4*e,splay:lerp(1.62,2.20,e),spread:lerp(1,.9,e),curl:lerp(.25,-.95,e),h0:R*lerp(.10,1.0,e),size:R*2.3*(1+.35*g.rise),twist:0}};
    const ws=[0,1,2,3].map(i=>Object.assign(pose(x,i),{prev:pose(x-.3,i),lit:G.crown,flutter:.5+1.5*G.lit}));tube(x);
    feathers.draw(cm,ws,[],Object.assign({},base,{glow:.45+1.2*G.lit,glowC:[1,.62,.32],solid:clamp(1-1.4*K('scatter',x))*K('fade',x)}));return}
   if(x<257.4||x>268.5)return;
   const toCam=norm(sub(cam.eye,C));
+  if(!S.embrace)return;   /* 1 Jan, Laurie: "Wing closing over the pot at the end goes, until the feathers aren't so janky". stage.settings.embrace=1 brings it back */
   const pose=(t,i)=>{const a=ease((t-257.6)/4.2),e=ease((t-261.4)/2.9)*(1-.30*ease((t-265.2)/1.4)),fd=ease((t-265.6)/2.6),A=norm(add(mul(up,1),toCam,.9*(1-e)*(1-fd))),E1=norm(add(e1,A,-dot(e1,A)));
    return{C,A,E1,dir:-1,flip:1,seed:i+11,r0:R*lerp(lerp(3.0,1.30,a),.42,e),b:lerp(lerp(.40,.28,a),.04,e),pitch:0,th0:i*Math.PI/2+(t-257.6)*.22+1.6*a+1.6*e,splay:lerp(1.60,2.20,e),spread:lerp(.55,1,ease((t-257.6)/2.2))*(1-.95*fd),curl:lerp(-.30,.95,e),h0:R*(lerp(.05,1.5,e)-.9*fd),size:R*4.2,twist:0}};
   const lit=ease((x-257.5)/1.6)*(1-ease((x-267.2)/1.2)),e=ease((x-261.4)/2.9)*(1-.30*ease((x-265.2)/1.4));
   const ws=[0,1,2,3].map(i=>Object.assign(pose(x,i),{prev:pose(x-.35,i),lit,flutter:.5}));const loose=[];
-  {const u=(x-257.9)/4.2;if(u>0&&u<1){const z=R*(3.5-0.95*ease(u*1.5)),kk=z*U/cam.f,sx=0.42-0.62*u,sy=0.60-0.10*ease(u*2.2)+1.25*ease((u-0.72)/0.28),ctr=add(add(add(cam.eye,cam.fw,z),cam.right,sx*kk),cam.down,sy*kk),a=1.02+0.36*u,b=0.50*Math.sin(u*3.4+0.6)+0.2+1.2*ease((u-0.70)/0.30);
+  {const u=(x-257.9)/4.2;if(S.closeFeather&&u>0&&u<1){const z=R*(3.5-0.95*ease(u*1.5)),kk=z*U/cam.f,sx=0.42-0.62*u,sy=0.60-0.10*ease(u*2.2)+1.25*ease((u-0.72)/0.28),ctr=add(add(add(cam.eye,cam.fw,z),cam.right,sx*kk),cam.down,sy*kk),a=1.02+0.36*u,b=0.50*Math.sin(u*3.4+0.6)+0.2+1.2*ease((u-0.70)/0.30);
     const Y=norm(add(mul(cam.down,-Math.cos(a)),cam.right,Math.sin(a))),N0=norm(add(mul(cam.fw,-Math.cos(b)),cam.right,Math.sin(b))),X=norm(cross(Y,N0)),N=cross(X,Y),L=2.7*R;
     loose.push(feathers.one({P:add(ctr,Y,-L/2),Y,N,L,W:L*.15,kind:0,curl:.45+.2*Math.sin(u*5),tw:.3,lit:ease(u/0.10)*(1-ease((u-0.93)/0.07)),seed:.37,fl:.8,d:0}))}}
   {const ow=ease((x-265.4)/1.4)*(1-ease((x-267.5)/0.8));if(ow>.004&&feathers.owl)for(const f of owlAt(C,R,norm(add(toCam,up,-dot(toCam,up))),ow,cam.eye))loose.push(f)}
@@ -2071,7 +2171,7 @@ async function mount(cv,opts={}){
  },opts.score||{});
  S.lens=1;Object.assign(SCORE,{
   lopen: [[0,1],[16,1.6],[24,2.6],[31,2.0],[44,2.0],[62,1.6],[68,1.2],[74.4,0.6],[82,0.3],[89,0.5],[92,2.6],[102,2.2],[106,1.2],[118,0.8],[125,1.2],[127.5,2.8],[139,2.4],[146,1.6],[152.6,1.2],[153.4,1.8],[165,1.8],[166.3,0.4],[172,0.6],[179,2.6],[187,2.2],[189.5,1.3],[202,1.3],[204,1.6],[215.19,1.6],[215.23,0],[216.85,0],[217.2,1.2],[222,0.8],[224.5,0],[230.5,0],[233,1.2],[240.9,1.4],[243.5,2.2],[250,2.4],[257,1.6],[262,1.2],[266,0.6],[268.3,0],[275.5,0]],
-  lnear: [[0,1],[31,1],[33.4,0.72],[43.4,0.72],[45.6,1],[54,1],[56.4,0.82],[65.6,0.82],[68,1],[90.8,1],[93.4,0.7],[100.6,0.75],[104,1],[189,1],[190.6,0.86],[201.6,0.86],[203.4,1],[243,1],[245.4,0.82],[254.6,0.85],[257.4,1],[275.5,1]],
+  lnear: [[0,1],[31,1],[33.4,0.72],[43.4,0.72],[45.6,1],[54,1],[56.4,0.82],[65.6,0.82],[68,1],[90.8,1],[93.4,0.86],[100.6,0.88],[104,1],[189,1],[190.6,0.86],[201.6,0.86],[203.4,1],[243,1],[245.4,0.82],[254.6,0.85],[257.4,1],[275.5,1]],
   lflare:[[0,0.5],[4.6,1.0],[8,1.1],[13.5,0.6],[70,0.5],[80,0.9],[84,1.3],[93,0.7],[150,0.55],[153.4,1.25],[161,1.35],[166.2,0.6],[188,0.55],[216.8,0.6],[217.1,1.5],[220.2,1.2],[224.9,1.0],[225.2,1.6],[230,1.0],[234,0.6],[262,0.6],[264.2,1.5],[265.6,1.3],[268.2,0.55],[275.5,0.4]]});
  const RACK=[[0,0],[24.0,-0.18],[31.84,0],[38.39,-0.22],[41.66,0.2],[44.94,0],[54.76,-0.2],[61.31,0.15],[67.86,0],[90.79,-0.25],[97.34,0.1],[103.89,0],[126.81,-0.3],[133.36,0.25],[139.91,0],[156.29,0.55],[162.84,0],[179.21,-0.2],[185.76,0],[203.0,-0.35],[207.32,0.2],[211.13,-0.2],[215.23,0],[233.0,-0.15],[240.94,0],[244.0,-0.2],[250.0,0.1],[257.0,0]];
  const rackNow=x=>{let v=0;for(const r of RACK){if(r[0]>x)break;v=r[1]}return v};
@@ -2107,15 +2207,36 @@ async function mount(cv,opts={}){
  // each shot: from, turn, height a>b, distance a>b, lens a>b, sky lens a>b, moon across, moon up a>b, roll a>b, then how it is carried:
  //   move: seconds it takes to travel here from the shot before (none = a cut, on the bar); hand: how much of a person is holding it
  // shots without numbers follow the long orbit written in the score
- /* ---- the ice, 118.5 to 188.75 s. A slab with two faces. It comes over our heads from behind in the pause, swings down as a wet cover on the lens, grows towards us by extrusion
- through the slipping away until it swallows the lens, keeps us inside it under the great moon, lets us out, and cracks four times on the way to the drums: a triangle and its bisector */
+ /* ---- the ice, 174.3 to 188.75 s. One slab, constant thickness, square-on, one motion along the view axis. From behind us: its leading face takes the lens from the edges in,
+ we are inside it for about three seconds, its trailing face passes the lens on the bar line, and it goes on ahead toward the pot, clear, cracking three times: a triangle round the crown */
  let iceP=null,iceG=null;try{iceP={m:mk(quadVS,iceFS),b:mk(quadVS,iceBodyFS),c:mk(quadVS,iceCauFS)}}catch(e){console.warn('ice',String(e).slice(0,900))}
- const ICE=[118.5,188.75],ICK=[163.05,175.95,182.50,186.59],ICFZ=1.25,
+ const ICE=[174.3,188.45],ICK=[175.95,182.50,186.59,1e9],ICFZ=1.25,ICH=0.25,
   ICC=[[-0.158,0.008,1.396,0.06,0.95,0.3],[0.055,-0.170,0.349,-0.07,0.85,1.7],[0.103,0.103,-0.698,0.05,0.80,3.1],[0.02,-0.02,1.92,-0.045,0.60,4.6]];
+ const icePose=x=>{const dt_=x-ICE[0],zc=-ICH-0.02+0.0702*dt_+0.00847*dt_*dt_,aim=ease((x-179.2)/3.2)*Math.max(zc,0)/ICFZ;return[potAt[0]*aim+0.012*Math.sin(x*0.13),potAt[1]*aim,zc]};
  const iceKey=(a,x)=>{if(x<=a[0][0])return a[0][1];for(let i=1;i<a.length;i++)if(x<a[i][0]){const k=(x-a[i-1][0])/(a[i][0]-a[i-1][0]);return a[i-1][1]+(a[i][1]-a[i-1][1])*k*k*(3-2*k)}return a[a.length-1][1]};
  const iceMake=scene=>{const G={a:null,b:null},rep=()=>{for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)};
   gl.activeTexture(gl.TEXTURE22);G.body=target(256,256);rep();gl.viewport(0,0,256,256);gl.disable(gl.BLEND);gl.useProgram(iceP.b.p);gl.bindVertexArray(emptyVAO);gl.drawArrays(gl.TRIANGLES,0,3);
   gl.activeTexture(gl.TEXTURE23);G.cau=target(256,256);rep();gl.bindFramebuffer(gl.FRAMEBUFFER,scene.f);gl.activeTexture(gl.TEXTURE22);gl.generateMipmap(gl.TEXTURE_2D);return G};
+ /* ---- the cracks outlive the ice (1 Jan, Laurie: "the cracks seamlessly become the tunnel ... broken into lines and attached ... part of the kaleido tunnel actual geometry and then
+ without catching the eye ... dissolving into non noticeable dust"). Three hairlines left in the air: each straightens, is cut to length and travels to one edge of the first triangle of mirrors as they
+ close in; once there it is drawn from the tunnel's own numbers every frame (tube(x).mir, .w, .eye and the pot's place), so it IS that edge through every change of shape. Then it goes to motes */
+ const ISK={t0:[187.95,188.2,188.45],D:1.7,dis:[194.5,196,197.5],DD:5.5,map:null};
+ const isTri=G=>{const m=G.mir,w=G.w,N=[[m[0],m[1]],[m[3],m[4]],[m[6],m[7]]],cor=(i,j)=>{const d=N[i][0]*N[j][1]-N[i][1]*N[j][0];return[w*(N[j][1]-N[i][1])/d,w*(N[i][0]-N[j][0])/d]};
+  return[[cor(0,1),cor(0,2)],[cor(1,2),cor(1,0)],[cor(2,0),cor(2,1)]]};
+ const isCrack=(i,x)=>{const Pc=icePose(x),dz=Math.max(Pc[2]-ICH,0.05),c=ICC[i],age=Math.max(x-ICK[i],0),len=c[4]*(1-Math.exp(-age*6))+0.03*age/(age+6),td=[Math.cos(c[2]),Math.sin(c[2])],n2=[-td[1],td[0]],off=ICH*Math.tan(c[3]),k=ICFZ/dz,
+   C0=[(c[0]+n2[0]*off+Pc[0])*k,(c[1]+n2[1]*off+Pc[1])*k];return{A:[C0[0]-td[0]*len*k,C0[1]-td[1]*len*k],B:[C0[0]+td[0]*len*k,C0[1]+td[1]*len*k],len,k,td}};
+ const isMap=()=>{const G=tube(188.6),tri=isTri(G),ed=tri.map(e=>{const d=[e[1][0]-e[0][0],e[1][1]-e[0][1]],l=Math.hypot(d[0],d[1])||1;return[d[0]/l,d[1]/l]}),cr=[0,1,2].map(i=>isCrack(i,188.6).td);
+  let best=null,bs=-9;for(const pm of[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]){let sc=0;for(let i=0;i<3;i++)sc+=Math.abs(cr[i][0]*ed[pm[i]][0]+cr[i][1]*ed[pm[i]][1]);if(sc>bs){bs=sc;best=pm}}
+  return best.map((j,i)=>[j,cr[i][0]*ed[j][0]+cr[i][1]*ed[j][1]<0?1:0])};
+ const iceSeamU=(Q,mid,G)=>{const x=sT,on=flight==='score'&&S.ice!==0&&iceP&&x>186.9&&x<206.5;gl.uniform1f(Q.u('isOn'),on?1:0);if(!on)return;
+  if(!ISK.map){ISK.map=isMap();tubeAt=-1;G=tube(x)}
+  const A=new Float32Array(12),K=new Float32Array(12),Dd=new Float32Array(12),tri=G?isTri(G):null,fin=ease((x-186.9)/0.6),ex=G?G.eye[0]:0,ey=G?G.eye[1]:0;
+  for(let i=0;i<3;i++){const cr=isCrack(i,x),u=G?clamp((x-ISK.t0[i])/ISK.D):0,kk=u*u*u*(u*(6*u-15)+10);let a=cr.A,b=cr.B;
+   if(tri&&kk>0){const e=tri[ISK.map[i][0]],fl=ISK.map[i][1],E1=e[fl?1:0],E2=e[fl?0:1],P1=[E1[0]+mid[0]-ex,E1[1]+mid[1]-ey],P2=[E2[0]+mid[0]-ex,E2[1]+mid[1]-ey];
+    a=[a[0]+(P1[0]-a[0])*kk,a[1]+(P1[1]-a[1])*kk];b=[b[0]+(P2[0]-b[0])*kk,b[1]+(P2[1]-b[1])*kk]}
+   const tl=ISK.t0[i]+ISK.D,fls=x>tl?Math.exp(-(x-tl)/0.35):0,dis=clamp((x-ISK.dis[i])/ISK.DD),gone=1-ease((x-ISK.dis[i]-ISK.DD-2.0)/0.8);
+   A.set([a[0],a[1],b[0],b[1]],i*4);K.set([fin*(0.34+0.30*fls)*gone,cr.k*(1-kk)*(1-kk),ICC[i][5],cr.len],i*4);Dd.set([dis,0,0.6*ease((x-tl)/1.0),ISK.DD],i*4)}
+  gl.uniform4fv(Q.u('isA[0]'),A);gl.uniform4fv(Q.u('isK[0]'),K);gl.uniform4fv(Q.u('isD[0]'),Dd);gl.uniform2f(Q.u('isC'),mid[0]-ex,mid[1]-ey)};
  const ice=(w,h,scene,cam,skyF)=>{const x=sT;if(!iceP||S.ice===0||flight!=='score'||x<ICE[0]||x>ICE[1])return;
   const G=iceG||(iceG=iceMake(scene)),Q=iceP.m,U=Math.min(w,h);
   if(!G.a||G.a.w!==w||G.a.h!==h){for(const q of[G.a,G.b])if(q){gl.deleteTexture(q.t);gl.deleteFramebuffer(q.f)}
@@ -2126,13 +2247,8 @@ async function mount(cv,opts={}){
   blit(G.a);blit(G.b);
   gl.activeTexture(gl.TEXTURE23);gl.bindTexture(gl.TEXTURE_2D,G.cau.t);gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE22);gl.bindTexture(gl.TEXTURE_2D,G.body.t);
   gl.activeTexture(gl.TEXTURE21);gl.bindTexture(gl.TEXTURE_2D,G.b.t);gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE20);gl.bindTexture(gl.TEXTURE_2D,G.a.t);
-  /* where the sheet is. Overhead and nearly flat at first, its far edge leading; then it swings down to stand in front of us */
-  const k1=ease((x-118.5)/4.8),k2=ease((x-121.3)/4.1),phi=1.45*(1-k2)+0.012*Math.sin(x*0.19),roll=0.10*(1-k2)+0.010*Math.sin(x*0.23+1),
-   near=iceKey([[149,0],[155.5,1],[163,1],[167.5,0]],x),Pc=[0.02*Math.sin(x*0.13),0.74*(1-k2),-0.75+2.15*k1-0.40*k2-0.5*near],
-   cr=Math.cos(roll),sr=Math.sin(roll),cp=Math.cos(phi),sp=Math.sin(phi),rz=v=>[v[0]*cr-v[1]*sr,v[0]*sr+v[1]*cr,v[2]],Ua=rz([1,0,0]),Va=rz([0,cp,-sp]),Wa=rz([0,sp,cp]),
-   O=[-dot(Pc,Ua),-dot(Pc,Va),-dot(Pc,Wa)];
-  /* how thick. The far face goes away from us slowly; the near face comes on, reaches the lens at 150.6, and gives it back at 165.6 */
-  const hb=0.09+0.25*ease((x-126)/22),gk=iceKey([[127,0.99],[141,0.70],[147,0.42],[150.6,0],[153.2,-0.22],[162.5,-0.30],[165.6,0],[168,0.70],[189,0.68]],x),hf=x<127?0.012:Math.max(0.012,-O[2]-gk);
+  /* where the sheet is. No turning: it travels along the view axis only, gathering way like something let go. z is how far its middle has come past the lens */
+  const Pc=icePose(x),Ua=[1,0,0],Va=[0,1,0],Wa=[0,0,1],O=[-Pc[0],-Pc[1],-Pc[2]],hb=ICH,hf=ICH;
   const my=-moonAt[1],mv=norm([moonAt[0],my,ICFZ]);let ML=[dot(mv,Ua),dot(mv,Va),dot(mv,Wa)];ML[2]=Math.max(0.22,ML[2]);ML=norm(ML);
   const bp=(x/5.4)%1,br=bp<0.4?ease(bp/0.4):1-ease((bp-0.4)/0.6),ck=new Float32Array(16),cg=new Float32Array(16);
   ICC.forEach((c,i)=>{const age=x-ICK[i];ck.set([c[0],c[1],c[2],c[3]],i*4);cg.set([age<0?-1:age,c[4],c[5],age<0?0:1-Math.exp(-age*3)],i*4)});
@@ -2140,10 +2256,10 @@ async function mount(cv,opts={}){
   const f1=(n,a)=>gl.uniform1f(Q.u(n),a),f2=(n,a,b)=>gl.uniform2f(Q.u(n),a,b),f3=(n,v)=>gl.uniform3f(Q.u(n),v[0],v[1],v[2]);
   gl.uniform1i(Q.u('uA'),20);gl.uniform1i(Q.u('uBl'),21);gl.uniform1i(Q.u('uBody'),22);gl.uniform1i(Q.u('uCau'),23);gl.uniform1i(Q.u('uFilm'),5);
   gl.uniformMatrix3fv(Q.u('uRm'),false,[Ua[0],Ua[1],Ua[2],Va[0],Va[1],Va[2],Wa[0],Wa[1],Wa[2]]);gl.uniform4fv(Q.u('uCk'),ck);gl.uniform4fv(Q.u('uCg'),cg);
-  f2('vp',w,h);f2('uMoon',moonAt[0],my);f2('uWd',0.05,0.09);f2('uExt',Math.max(0.66,0.75*w/U/ICFZ),Math.max(1.2,0.75*h/U/ICFZ));f2('uFr',0.5*w/U/ICFZ,0.5*h/U/ICFZ);f3('uO',O);f3('uPot',potAt);f3('uML',ML);f1('T',x);f1('uFz',ICFZ);f1('uHf',hf);f1('uHb',hb);f1('uSd',0.035);
-  f1('uFrost',iceKey([[124,0],[126,0.15],[134,0.75],[141,1],[150,1],[166,0.8],[172,0.55],[188,0.5]],x));f1('uCol',iceKey([[126,0],[138,1]],x));f1('uWet',iceKey([[120,0.3],[126,1]],x));
-  f1('uMurk',iceKey([[119,0.35],[140,0.6],[150,0.7],[165,0.7],[170,0.5],[188,0.45]],x));f1('uOut',ease((x-187.55)/1.15));f1('uMoonI',0.3+0.7*Math.min(1,moonsNow[0]));
-  f1('uHalo',iceKey([[151.5,0],[157,1],[162,1],[165.5,0]],x));f1('uHaloR',0.384*(skyF||0.46));f1('uBreath',br);f1('uWin',iceKey([[126,0],[132,1]],x));f1('uGain',iceKey([[118.5,0.6],[125,1]],x));
+  f2('vp',w,h);f2('uMoon',moonAt[0],my);f2('uWd',0,0);f1('uHairK',1-ease((x-187.0)/0.6));f2('uExt',2.3*Math.max(0.66,0.75*w/U/ICFZ),2.3*Math.max(1.2,0.75*h/U/ICFZ));f2('uFr',0.5*w/U/ICFZ*1.95,0.5*h/U/ICFZ*1.95);f1('uSdB',0.02);f1('uIris',6);f1('uAirK',0.08);f1('uBub',iceKey([[178.4,0.6],[179.8,0.07]],x));f1('uCkD',0.06);f1('uTint',iceKey([[178.6,1],[181,0.22]],x));f1('uUnd',iceKey([[178.6,1],[181,0.35]],x));f3('uO',O);f3('uPot',potAt);f3('uML',ML);f1('T',x);f1('uFz',ICFZ);f1('uHf',hf);f1('uHb',hb);f1('uSd',0.035);
+  f1('uFrost',iceKey([[179.2,0.45],[185,0.6]],x));f1('uCol',0.08);f1('uWet',0);
+  f1('uMurk',iceKey([[174.3,0.42],[178.5,0.42],[180.5,0.05],[188.7,0.04]],x));f1('uOut',ease((x-187.3)/1.1));f1('uMoonI',0.3+0.7*Math.min(1,moonsNow[0]));
+  f1('uHalo',iceKey([[175.9,0],[176.9,1],[178.5,1],[179.3,0]],x));f1('uHaloR',0.384*(skyF||0.46));f1('uBreath',br);f1('uWin',0);f1('uGain',1);
   gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0)};
  // ---- the kaleidoscope, lowered from the eye. Only the Vessel site asks for it (stage.tube); see tube_parts.py for what is modelled
  let tubeP=null;try{tubeP={l:mk(quadVS,tubeFS),c:mk(quadVS,tubeCFS)}}catch(e){console.warn('tube',String(e).slice(0,900))}
@@ -2197,22 +2313,22 @@ async function mount(cv,opts={}){
   gl.drawArrays(gl.TRIANGLES,0,3);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);if(!wasB)gl.disable(gl.BLEND);if(wasD)gl.enable(gl.DEPTH_TEST);gl.activeTexture(gl.TEXTURE0)};
  const cut=n=>2.3626+n*BAR,SHOTS=[
   [0,{hand:0.1}],                                                                                                   // from very far off, drifting in as it gathers
-  [cut(9), 2.3,[0.3,0.36],[3.0,3.5],[1,1],[0.5,0.56],-0.12,[0.66,0.58],[0.05,-0.02],{move:4.5,hand:0.45}],          // travels down to the rim and walks along it
-  [cut(13),{hand:0.3}],
+  [cut(9), 2.3,[0.3,0.36],[3.0,3.5],[1,1],[0.5,0.56],-0.12,[0.66,0.58],[0.05,-0.02],{move:5.2,hand:0.28}],          // travels down to the rim and walks along it
+  [cut(13),{move:4.6,hand:0.2}],
   [cut(20),0.6,[1.32,1.12],[3.9,3.3],[1,1],[0.46,0.5],0.1,[0.7,0.62],[-0.12,0.1],{move:3.6,hand:0.12}],             // a crane, up and over: an eye
-  [cut(22),1.0,[0.3,0.42],[3.7,16],[0.85,1.15],[0.42,0.5],0.0,[0.62,0.5],[0,0],{hand:0.08}],                        // sun and moon: we fall back and back
+  [cut(22),1.0,[0.3,0.42],[3.7,16],[0.85,1.15],[0.42,0.5],0.0,[0.62,0.5],[0,0],{move:3.6,hand:0.06}],                        // sun and moon: we fall back and back
   [cut(27),-0.7,[-0.42,-0.24],[3.8,3.4],[1,1],[0.5,0.5],0.16,[0.5,0.6],[0.1,0.02],{move:5,hand:0.3}],               // then dive, all that way, and pass beneath
   [cut(31),{move:5,hand:0.15}],                                                                                     // out again, as it comes apart
-  [cut(38),3.1,[0.5,0.68],[3.1,2.6],[1,1],[0.46,0.46],0,[0.72,0.72],[0,0.09],{hand:0.8}],                           // into the ember, in the hand
-  [cut(42),{move:4,hand:0.3}],
-  [cut(46),0.4,[0.26,0.34],[8.2,7.2],[1.75,1.75],[0.8,0.95],0.14,[0.42,0.36],[0,0],{hand:0.05}],                    // a long lens, locked off: small pot, great moon
-  [cut(50),2.2,[0.62,0.5],[15,11],[1,1],[0.34,0.38],-0.06,[0.6,0.56],[0.04,-0.04],{hand:0.05}],                     // as far back as we go: a coin in the dark
-  [cut(52),{move:4,hand:0.35}],
-  [cut(54),1.9,[0.26,0.5],[3.7,2.5],[1,1],[0.46,0.6],-0.1,[0.6,0.66],[-0.1,0.06],{move:3,hand:0.5}],                // the push in, before the drums
-  [bars(0),0,[0.46,0.52],[3.4,3.1],[1,1],[0.46,0.5],0,[0.62,0.62],[0,0.06],{hand:1}],
-  [bars(2),2.6,[0.3,0.42],[3.1,3.5],[1,1],[0.6,0.66],0.1,[0.56,0.5],[0.1,0],{hand:1.4}],                            // fire, from the ground, running
+  [cut(38),3.1,[0.5,0.68],[3.1,2.6],[1,1],[0.46,0.46],0,[0.72,0.72],[0,0.09],{move:4.4,hand:0.26}],                           // into the ember, in the hand
+  [cut(42),{move:5,hand:0.2}],
+  [cut(46),0.4,[0.26,0.34],[8.2,7.2],[1.75,1.75],[0.8,0.95],0.14,[0.42,0.36],[0,0],{move:5.2,hand:0.05}],                    // a long lens, locked off: small pot, great moon
+  [cut(50),2.2,[0.62,0.5],[15,11],[1,1],[0.34,0.38],-0.06,[0.6,0.56],[0.04,-0.04],{move:4.6,hand:0.05}],                     // as far back as we go: a coin in the dark
+  [cut(52),{move:5,hand:0.22}],
+  [cut(54),1.9,[0.26,0.5],[3.7,2.5],[1,1],[0.46,0.6],-0.1,[0.6,0.66],[-0.1,0.06],{move:4,hand:0.28}],                // the push in, before the drums
+  [bars(0),0,[0.46,0.52],[3.4,3.1],[1,1],[0.46,0.5],0,[0.62,0.62],[0,0.06],{move:2.8,hand:0.3}],
+  [bars(2),2.6,[0.3,0.42],[3.1,3.5],[1,1],[0.6,0.66],0.1,[0.56,0.5],[0.1,0],{move:2.6,hand:0.38}],                            // fire, from the ground, running
   [bars(4),0.9,[1.3,1.36],[3.3,2.7],[1,1],[0.46,0.46],0,[0.7,0.7],[-0.2,0.15],{move:1.7,hand:0.2}],                 // plasma: thrown up over it
-  [bars(6),-1.2,[0.34,0.24],[8,15],[1,1],[0.36,0.32],0.05,[0.5,0.46],[0,0],{hand:0}],                               // dust: dead still, and very wide
+  [bars(6),-1.2,[0.34,0.24],[8,15],[1,1],[0.36,0.32],0.05,[0.5,0.46],[0,0],{move:3.4,hand:0}],                               // dust: dead still, and very wide
   [215.23,0.9,[1.3,1.33],[5.2,5.1],[1,1],[0.5,0.5],0,[0.6,0.6],[0,0],{hand:0.04}],                                  // a cut, on the bar: nothing but a pan, seen from above. Then an eye. Then a nose
   [219.31,0.9,[1.33,1.44],[9.5,2.75],[1,1],[0.5,0.44],0,[0.6,0.62],[0.4,0.04],{move:1.4,hand:0.1}],                 // Laurie: "the pan base flies up to the camera". We go over the top of it and it comes up the tube like a moon up a well, slowly, then all at once
   [bars(11.4),0.9,[1.44,1.47],[2.75,2.6],[1,1],[0.44,0.44],0,[0.62,0.62],[0.04,-0.03],{move:0.3,hand:0.06}],        // it has arrived: face to face with the base, at the zenith
@@ -2228,20 +2344,20 @@ async function mount(cv,opts={}){
    Object.assign(P,{az:A.az+(t-A.az)*k,skyAz:A.skyAz+(u-A.skyAz)*k,el:q('el'),dist:Math.exp(Math.log(A.dist)*(1-k)+Math.log(P.dist)*k),lens:q('lens'),sky:q('sky'),skyEl:q('skyEl'),roll:q('roll'),hand:q('hand')})}
   return P};
  // a hand: slow sway, the small corrections on top of it, and a breath
- const sway3=(x,p)=>0.55*Math.sin(x*0.83+p)+0.3*Math.sin(x*1.91+p*2.3)+0.17*Math.sin(x*3.7+p*3.1)+0.07*Math.sin(x*7.3+p*4.7);
+ const sway3=(x,p)=>0.55*Math.sin(x*0.83+p)+0.3*Math.sin(x*1.91+p*2.3)+0.06*Math.sin(x*3.1+p*3.1);
  const held=(x,h)=>({pan:h*0.017*sway3(x,1.3),tilt:h*(0.013*sway3(x*0.93,4.1)+0.004*Math.sin(x*1.6)),roll:h*0.013*sway3(x*0.71,2.2),dist:1+h*0.012*sway3(x*0.6,5.5)});
  const shotNow=(x,beat)=>{const P=body(x),L=body(Math.max(x-0.5,P.cutAt,0)),same=P.i===L.i||P.cutAt<0,H=held(x,P.hand);
   let pan=H.pan,tilt=H.tilt;if(same){pan+=clamp((turnTo(L.az,P.az)-L.az)*0.3,-0.13,0.13);tilt+=clamp((P.el-L.el)*0.3,-0.1,0.1)}                    // the aim arrives after the body
-  const k=P.hand*0.03*Math.exp(-P.since*3.4);if(P.since>0){pan+=k*Math.sin(P.since*11);tilt+=k*0.7*Math.sin(P.since*8.5+0.6)}                     // and a hand has to find its frame after a cut
+  const k=P.hand*0.008*Math.exp(-P.since*2.2);if(P.since>0){pan+=k*Math.sin(P.since*4.5);tilt+=k*0.7*Math.sin(P.since*3.6+0.6)}                     // and a hand has to find its frame after a cut
   tilt+=beat*P.hand*0.006;P.pan=pan;P.tilt=tilt;P.roll+=H.roll+clamp((turnTo(L.az,P.az)-L.az)*(same?-0.12:0),-0.06,0.06);P.dist*=H.dist*(S.lens>0?K('lnear',x):1);return P};
  const DUR=opts.duration||275.5,AZ0=1.2,AZV=0.035;let sT=0,Tfree=0,spinT=0;const look={az:0,el:0,taz:0,tel:0};
  const order=new Int32Array(N),depth=new Float32Array(N);
  let raf=0,last=0,fr=null;
- let gongAt=0,offline=0,slow=0.016,lastDrop=0,quality=1,drops=0,tier=0,fine=1,M=N,night=false;   // tier 1: a phone that is still struggling at half the pixels. fine: how much of the detailed pot is in the picture
+ let frozen=false,gongAt=0,offline=0,slow=0.016,lastDrop=0,quality=1,drops=0,tier=0,fine=1,M=N,night=false;   // tier 1: a phone that is still struggling at half the pixels. fine: how much of the detailed pot is in the picture
  // ---- the air: bodies under gravity round the pot, and the paths the voice burns with them
  S.air=1;Object.assign(SCORE,{
   lstars:[[0,0],[14,0],[20,0.3],[44,0.35],[62,0.5],[73,0.5],[77,1],[89,1],[93,0.4],[100,1],[122,1],[127,0.3],[148,0.4],[152,0.9],[171,0.9],[176,0.5],[187,0.5],[190,0.32],[214.9,0.32],[215.23,0],[216.9,0],[218,0.3],[240,0.3],[243,0.5],[258,0.5],[266,0.15],[272,0]],
-  ltrail:[[0,0],[61,0],[62,0.3],[72.6,0.3],[73.4,0],[99.4,0],[100.4,0.6],[116.4,0.6],[117.4,0],[140.4,0],[141.4,0.4],[149.6,0.4],[150.4,0],[175.4,0],[176.4,0.4],[186.6,0.4],[187.4,0]],
+  ltrail:[[0,0],[300,0]],   /* 1 Jan, Laurie: "the note line comets are confusing and can be turned off". The score they had is kept in shelf/air_parts_v1-live.py */
   lgrav: [[0,0],[106,0],[110,1],[119,1],[124,0],[149,0],[152.5,0.9],[160,0.9],[164,0],[241.2,0],[242.3,1],[247,0.8],[250,0],[275.5,0]]});
  const GPASS=[[106,124],[149,164],[241.2,250]],gravNow=x=>{if(flight!=='score'||!(S.air>0))return[0,0,0];for(const g of GPASS)if(x>=g[0]&&x<g[1])return[K('lgrav',x),x-g[0],0.6*K('lgrav',x)];return[0,0,0]};
  const AIR=(()=>{const N=220,TR=5,T0=3,TL=300,LIFE=5.6,GM=1,P=new Float32Array(N*3),W=new Float32Array(N*3),M=new Float32Array(N),SD=new Float32Array(N),SZ=new Float32Array(N),HT=new Float32Array(N),acc=new Float32Array(N*3),buf=new Float32Array((N+TR*TL)*8);
@@ -2281,7 +2397,7 @@ async function mount(cv,opts={}){
   if(cv.width!==w||cv.height!==ht){cv.width=w;cv.height=ht}
   const dt=last?Math.min(0.1,(now-last)/1000):0;last=now;clock+=dt*S.speed;const t=(now-now0)/1000,Umin=Math.min(w,ht);
   // where we are in the song: its own clock while it plays, a silent clock otherwise
-  {const sgt=songTime();if(sgt>=0&&(PL||snd.ctx.state==='running')&&!offline){sT=sgt%DUR;Tfree=sT}else{Tfree=(Tfree+dt*S.speed)%DUR;sT=Tfree}}
+  {const sgt=songTime();if(sgt>=0&&(PL||snd.ctx.state==='running')&&!offline){sT=sgt%DUR;Tfree=sT}else{Tfree=(Tfree+(frozen?0:dt*S.speed))%DUR;sT=Tfree}}
   spinT+=dt*K('spin',sT)*S.speed;look.az+=(look.taz-look.az)*Math.min(1,dt*6);look.el+=(look.tel-look.el)*Math.min(1,dt*6);
   const bp=((sT-0.725)/(60/73.28))%1,beat=K('beat',sT)*0.4*(0.5-0.5*Math.cos(Math.PI*((sT-0.725)/(60/73.28))));
   finger.on+=((finger.down?1:0)-finger.on)*Math.min(1,dt*(finger.down?12:3));finger.speed*=Math.exp(-dt*3);
@@ -2334,7 +2450,7 @@ async function mount(cv,opts={}){
   // sky
   gl.bindFramebuffer(gl.FRAMEBUFFER,scene.f);gl.viewport(0,0,w,ht);gl.disable(gl.BLEND);gl.bindVertexArray(emptyVAO);
   const camAz=Math.atan2(dot(fw,e2),dot(fw,e1)),camEl=Math.asin(clamp(-dot(fw,up),-1,1));
-  let Q=P.sky;gl.useProgram(Q.p);gl.uniform2f(Q.u('vp'),w,ht);const skyF=shot?shot.sky:0.46;eclF=skyF;gl.uniform1f(Q.u('focal'),Umin*(skyReady?skyF:0.85));gl.uniform1f(Q.u('sroll'),shot?shot.roll:0);const sway=Math.sin(camAz),st=songTime(),cue=snd.list&&snd.list.song&&snd.list.song.cue,bump=(x,w)=>Math.exp(-x*x/(w*w));
+  let Q=P.sky;gl.useProgram(Q.p);gl.uniform2f(Q.u('vp'),w,ht);const skyF=shot?shot.sky:0.46;gl.uniform1f(Q.u('focal'),Umin*(skyReady?skyF:0.85));gl.uniform1f(Q.u('sroll'),shot?shot.roll:0);const sway=Math.sin(camAz),st=songTime(),cue=snd.list&&snd.list.song&&snd.list.song.cue,bump=(x,w)=>Math.exp(-x*x/(w*w));
   // the moon: steady, flaring on its two words, then waxing and waning; it melts from one shape to the other where the score says
   const melt=K('moon',sT);let mG=0.85;
   if(st>=0&&cue){mG+=0.5*bump(st-cue.first-0.25,0.42)+0.5*bump(st-cue.second-0.3,0.5);
@@ -2347,11 +2463,31 @@ async function mount(cv,opts={}){
   gl.uniform1f(Q.u('shiftB'),skyReady?PH.moon_on[0]-PH.moon_off[0]:0);
   // where the moon sits on the screen, so its light can follow it
   {const da=PH.moonA[0]*Math.PI/180-skyAz,em=PH.moonA[1]*Math.PI/180,xw=Math.cos(em)*Math.sin(da),yw=Math.sin(em),zw=Math.cos(em)*Math.cos(da),ce=Math.cos(skyEl),se=Math.sin(skyEl),
-    yv=yw*ce-zw*se,zv=zw*ce+yw*se,th=Math.acos(clamp(zv,-1,1)),l=Math.hypot(xw,yv)||1,F=skyF,X=F*th*xw/l,Y=-F*th*yv/l,cr=Math.cos(shot?shot.roll:0),sr=Math.sin(shot?shot.roll:0);moonAt=[X*cr+Y*sr,-X*sr+Y*cr]}
+    yv=yw*ce-zw*se,zv=zw*ce+yw*se,th=Math.acos(clamp(zv,-1,1)),l=Math.hypot(xw,yv)||1,F=skyF,X=F*th*xw/l,Y=-F*th*yv/l,cr=Math.cos(shot?shot.roll:0),sr=Math.sin(shot?shot.roll:0);moonAt=[X*cr+Y*sr,-X*sr+Y*cr];eclSky=[skyAz,skyEl,F,shot?shot.roll:0,PH.moonA[0]*Math.PI/180,PH.moonA[1]*Math.PI/180]}
   gl.uniform1f(Q.u('el'),skyReady?skyEl:0.42-0.22*camEl+m*0.06*Math.sin(Ph*3));gl.uniform1f(Q.u('sun'),S.sun);gl.uniform1f(Q.u('time'),t);
   {const d=sub(C,eye),z=Math.max(0.1,dot(d,fw));potAt=[dot(d,right)*f/z/Umin,-dot(d,down)*f/z/Umin,f*R/z/Umin];gl.uniform3f(Q.u('pot'),dot(d,right)*f/z,-dot(d,down)*f/z+Umin*0.012*Math.sin(t*0.5),f*R/z);gl.uniform1f(Q.u('pigeon'),S.pigeon)}
   gl.uniform1f(Q.u('moonAz'),sky.moon[0]+18*Math.sin(t*0.05));gl.uniform1f(Q.u('moonEl'),sky.moon[1]-13);
   sky.colours.forEach((c,i)=>gl.uniform3fv(Q.u('c'+i),mul(hex(c),S.sky)));gl.uniform1fv(Q.u('line[0]'),sky.skyline);gl.drawArrays(gl.TRIANGLES,0,3);
+  ECB.fr++;{const ecLive=ECB.live&&flight==='score'&&sT>ECL[0]-2.6&&sT<ECL[3]+3.8&&(!tier||(ECB.fr&1));
+  if(S.eclipse!==0&&ECB.fr>3&&(ECB.n!==N||ecLive)){const t0=performance.now(),first=ECB.n!==N,au=gl.getParameter(gl.ACTIVE_TEXTURE),Z=ECB.S,sd=ECB.side;ECB.n=N;
+   if(!ECB.T){gl.activeTexture(gl.TEXTURE31);ECB.F=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ECB.F);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,32,48,0,gl.RGBA,gl.UNSIGNED_BYTE,ECF);
+    for(const kk of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,kk,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.activeTexture(gl.TEXTURE30);ECB.T=target(Z,Z)}
+   const fb=mul(up,-sd),rb=norm(e1),db=cross(fb,rb),Eb=add(C,up,sd*R*8),fo=Z*ECB.k*8,Vb=[rb[0],db[0],fb[0],0,rb[1],db[1],fb[1],0,rb[2],db[2],fb[2],0,-dot(rb,Eb),-dot(db,Eb),-dot(fb,Eb),1];
+   if(first||!ECB.ob||ECB.ob.length!==N){ECB.ob=new Int32Array(N);const ob=ECB.ob;for(let k=0;k<N;k++){ob[k]=k;depth[k]=fb[0]*pos[k*3]+fb[1]*pos[k*3+1]+fb[2]*pos[k*3+2]}ob.sort((a,b)=>depth[b]-depth[a])}
+   /* the travelling eye: only the colour is worked out from here */
+   const ph=6.2831853*sT/ECB.loop,Ee=first&&!ecLive?Eb:add(add(add(C,up,sd*R*ECB.eh),e1,R*ECB.ea*Math.cos(ph)),e2,R*ECB.ea*Math.sin(ph));
+   const Qb=P.splat,sb=(n,v)=>gl.uniform1f(Qb.u(n),v);gl.useProgram(Qb.p);gl.bindVertexArray(splatVAO);gl.activeTexture(au);gl.bindTexture(gl.TEXTURE_2D,dataTex);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,ECB.ob,gl.DYNAMIC_DRAW);
+   gl.bindFramebuffer(gl.FRAMEBUFFER,ECB.T.f);gl.viewport(0,0,Z,Z);gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   gl.uniformMatrix4fv(Qb.u('view'),false,Vb);gl.uniform2f(Qb.u('focal'),fo,fo);gl.uniform2f(Qb.u('vp'),Z,Z);gl.uniform3fv(Qb.u('cam'),Ee);gl.uniform1i(Qb.u('nA'),nA);gl.uniform1i(Qb.u('uCopy'),0);
+   for(const n of['aperture','uBok','uZone','uSwirl','uFlow','uRipple','uTwist','uStretch','uSpin','uHue','uWave','uExt','uScatter','uSplit','uRise','uBeat','uGhost','uDim','uLevel','uVoiceS','uForm','uIrid','uDrag','uPull','uWarp','uLights'])sb(n,0);
+   sb('uSize',1);sb('uSat',1);sb('uExpo',1);sb('uReveal',1);sb('mixv',1);sb('focusD',R*8);
+   gl.uniform3f(Qb.u('uG'),ECB.gain,ECB.gain,ECB.gain);gl.uniform3f(Qb.u('uTint'),1,1,1);gl.uniform3f(Qb.u('uGrav'),0,0,0);gl.uniform3f(Qb.u('uVoice'),0,0,0);
+   gl.uniform4fv(Qb.u('uHit[0]'),new Float32Array(16));gl.uniform4fv(Qb.u('uTap[0]'),new Float32Array(16));gl.uniform4fv(Qb.u('uRip[0]'),new Float32Array(24));gl.uniform4f(Qb.u('uFinger'),0,0,0,0);gl.uniform4f(Qb.u('uMus'),0,9,0,0);gl.uniform2f(Qb.u('uPotS'),0,0);
+   gl.uniform3fv(Qb.u('uMoonL[0]'),[0,-1,0.5,0,1,0.5]);gl.uniform3fv(Qb.u('uMoonC[0]'),[0.75,0.78,0.84,0.75,0.78,0.84]);gl.uniform1fv(Qb.u('uStr[0]'),new Float32Array(12));
+   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,N);
+   gl.activeTexture(gl.TEXTURE30);gl.bindTexture(gl.TEXTURE_2D,ECB.T.t);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+   gl.activeTexture(au);gl.bindFramebuffer(gl.FRAMEBUFFER,scene.f);gl.viewport(0,0,w,ht);gl.disable(gl.BLEND);const ms=performance.now()-t0;if(first)ECB.ms=ms;else ECB.lms=ECB.lms?ECB.lms*0.9+ms*0.1:ms}}
   // splats
   Q=P.splat;gl.useProgram(Q.p);gl.bindVertexArray(splatVAO);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.bindTexture(gl.TEXTURE_2D,dataTex);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,order.subarray(0,M),gl.DYNAMIC_DRAW);
@@ -2449,12 +2585,12 @@ async function mount(cv,opts={}){
   {const sc=flight==='score',tn=sc&&!!tube(sT),fk=S.lens>0?(sc?K('lflare',sT):0.5):0,ax=w/Umin,ay=ht/Umin;gl.uniform4f(Q.u('kfl'),fk,t,0.45+0.55*fk,0.30);gl.uniform4f(Q.u('ksrc'),0.5+moonAt[0]/ax,0.5-moonAt[1]/ay,0.5+potAt[0]/ax,0.5+potAt[1]/ay);gl.uniform3f(Q.u('kgate'),tn?0:1,tn?0:1,0.5)}
   ecl(Q);gl.uniform2fv(Q.u('src'),src);gl.uniform1f(Q.u('rays'),rays);gl.uniform1f(Q.u('kspin'),sT*0.03);mirrors(Q,potAt);gl.uniform1f(Q.u('time'),t);gl.drawArrays(gl.TRIANGLES,0,3);sayWords(w,ht,false);eyeDo(w,ht,dt,scene,pyr);
  }
- const EYE=(window.PotEye||window.Eye)?(window.PotEye||window.Eye)(gl,'#version 300 es\nprecision highp float;precision highp int;\n'):null;if(EYE){EYE.rec=true;EYE.plan=()=>({peak:226})}   // the peak of darkling, for Vessel's own crying: the zenith of the drums
+ const EYE=(window.PotEye||window.Eye)?(window.PotEye||window.Eye)(gl,'#version 300 es\nprecision highp float;precision highp int;\n'):null;if(EYE){EYE.rec=true;EYE.quiet=true;EYE.plan=()=>({peak:226})}   // the peak of darkling, for Vessel's own crying: the zenith of the drums
  const eyeSee={lum:0,top:0,n:0,ok:true,buf:null,was:-1,want:0};
  const eyeDo=(w,ht,dt,scene,pyr)=>{if(!EYE||S.eye<=0)return;const b=pyr[pyr.length-1];
   if(eyeSee.ok&&(eyeSee.n++%8)===0){if(!eyeSee.buf||eyeSee.buf.length!==b.w*b.h*4)eyeSee.buf=new Float32Array(b.w*b.h*4);gl.bindFramebuffer(gl.FRAMEBUFFER,b.f);gl.readPixels(0,0,b.w,b.h,gl.RGBA,gl.FLOAT,eyeSee.buf);if(gl.getError()){eyeSee.ok=false}else{let m=0,M=0;const a=eyeSee.buf;for(let i=0;i<a.length;i+=4){const l=0.3*a[i]+0.55*a[i+1]+0.15*a[i+2];m+=l;if(l>M)M=l}eyeSee.lum=m/(a.length/4);eyeSee.top=M}gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
-  const x=sT;if(flight==='score'){for(const g of[0.06,241.75,268.05])if(eyeSee.was<g&&x>=g&&x-g<0.5&&!(g<1&&TUBE.on))EYE.blink(g<1?0.8:1.3)}eyeSee.was=x;
-  eyeSee.want=Math.max(clamp((eyeSee.top-0.17)/0.10)*0.45,flight==='score'?0.85*triNow(x):0,window.__ecl?window.__ecl(x):0);EYE.hand.squint=eyeSee.want>0.03?eyeSee.want*S.eye:null;
+  const x=sT;if(flight==='score'){for(const g of[0.06])if(eyeSee.was<g&&x>=g&&x-g<0.5&&!(g<1&&TUBE.on))EYE.blink(g<1?0.8:1.3)}eyeSee.was=x;
+  eyeSee.want=Math.max(clamp((eyeSee.top-0.24)/0.12)*0.4,flight==='score'?0.85*triNow(x):0,window.__ecl?window.__ecl(x):0);EYE.hand.squint=eyeSee.want>0.03?eyeSee.want*S.eye:null;
   EYE.hand.tear=flight==='score'&&x>266?0.16*ease((x-266)/5)*S.eye:null;                                 // and at the bench, at the very end
   EYE.step({dt,t:Math.max(x,3.7),song:8,calm:false,long:DUR+3.6,record:true,low:snd.level||0});
   if(EYE.idle()&&(EYE.mix||0)<0.003)return;
@@ -2465,7 +2601,7 @@ async function mount(cv,opts={}){
   spotlights(on){lamps.want=on;opts.onlamps&&opts.onlamps(on)},
   variation(){seed=(seed*31+17)%100003;makeGens()},
   own,source,wake,songTime,now:()=>sT,rest(on){cancelAnimationFrame(raf);resting=!!on;if(on){if(snd.ctx)snd.ctx.suspend()}else{last=0;if(S.sound&&(snd.ctx||PL)){wake()}raf=requestAnimationFrame(frame)}},step(d){offline=(offline||last||performance.now())+d*1000;cancelAnimationFrame(raf);frame(offline);cancelAnimationFrame(raf)},   // for filming it frame by frame, off the clock
-  seek(x){Tfree=((x%DUR)+DUR)%DUR;if(PL&&PL.src===urlOf('song'))PL.seek(Tfree);if(snd.src&&snd.src_name==='song'){const b=loops.song;halt();loopIt(b,Tfree)}},look(az,el){look.taz=az;look.tel=clamp(el,-1.0,1.0)},moons:()=>moonsNow,fromNight(){night=true},load:()=>({drawn:M,of:N,fine,tier,quality}),energy:()=>({level:snd.level,flare:lamps.flare||0}),sound(on){S.sound=on;if(on){cueUp(snd.src_name==='song'?Tfree:undefined);wake()}else{if(PL)PL.pause();snd.ctx&&snd.ctx.suspend()}},heard:()=>({hits:snd.hits.length,state:snd.ctx&&snd.ctx.state,i:snd.i,fail:snd.fail||0}),
+  seek(x){Tfree=((x%DUR)+DUR)%DUR;if(PL&&PL.src===urlOf('song'))PL.seek(Tfree);if(snd.src&&snd.src_name==='song'){const b=loops.song;halt();loopIt(b,Tfree)}},look(az,el){look.taz=az;look.tel=clamp(el,-1.0,1.0)},moons:()=>moonsNow,fromNight(){night=true},hold(on){frozen=!!on},ecPix(){if(!ECB.T)return null;const Z=ECB.S,px=new Uint8Array(Z*Z*4);gl.bindFramebuffer(gl.FRAMEBUFFER,ECB.T.f);gl.readPixels(0,0,Z,Z,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.bindFramebuffer(gl.FRAMEBUFFER,null);const cv=document.createElement('canvas');cv.width=cv.height=Z;const cx=cv.getContext('2d'),im=cx.createImageData(Z,Z);im.data.set(px);cx.putImageData(im,0,0);return{png:cv.toDataURL('image/png'),ms:ECB.ms,lms:ECB.lms,N:ECB.n,dbg:ECB.dbg}},ecSet(o){Object.assign(ECB,o);if(o.redo)ECB.n=-1;return ECB.dbg},load:()=>({drawn:M,of:N,fine,tier,quality}),energy:()=>({level:snd.level,flare:lamps.flare||0}),sound(on){S.sound=on;if(on){cueUp(snd.src_name==='song'?Tfree:undefined);wake()}else{if(PL)PL.pause();snd.ctx&&snd.ctx.suspend()}},heard:()=>({hits:snd.hits.length,state:snd.ctx&&snd.ctx.state,i:snd.i,fail:snd.fail||0}),
   camera:()=>seen&&{az:seen.az,el:seen.el,dist:seen.dist,mine:mine?(mine.back<0?'yours':'returning'):'film'},flight(n){flight=n;mine=null;feats=null;clock=0;opts.onflight&&opts.onflight(n)},
   destroy(){cancelAnimationFrame(raf);{const x=gl.getExtension('WEBGL_lose_context');x&&x.loseContext()}snd.ctx&&snd.ctx.close();for(const k in h)cv.removeEventListener(k,h[k])}};
  raf=requestAnimationFrame(frame);
